@@ -1,17 +1,14 @@
 import { useEffect } from "react";
 import MainRoute from "./routes/MainRoute";
-import { useDispatch, useSelector } from "react-redux";
+import { useDispatch } from "react-redux";
 import { checkAuth } from "./store/userAction";
 import { useLocation } from "react-router-dom";
 
 const App = () => {
   const dispatch = useDispatch();
-  const { isLoading } = useSelector((state) => state.user);
   const location = useLocation();
 
   useEffect(() => {
-    fetch(`${import.meta.env.VITE_BASE_URL}/health`).catch(() => {});
-    
     dispatch(checkAuth());
   }, [dispatch]);
 
