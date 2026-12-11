@@ -93,7 +93,7 @@ const Login = () => {
           <div className="mb-3">
             <input
               id="username"
-              className="w-full rounded-full border border-input bg-background px-4 py-2.5 text-foreground outline-none placeholder:text-muted-foreground focus:border-ring focus:ring-0 focus:outline-none"
+              className="w-full rounded-full border border-gray-500 bg-background px-4 py-2.5 text-foreground outline-none placeholder:text-muted-foreground focus:border-ring focus:ring-0 focus:outline-none"
               style={{ boxShadow: "none" }}
               type="text"
               placeholder="Enter your username"
@@ -110,7 +110,7 @@ const Login = () => {
           <div className="mb-3">
             <input
               id="email"
-              className="w-full rounded-full border border-input bg-background px-4 py-2.5 text-foreground outline-none placeholder:text-muted-foreground focus:border-ring focus:ring-0 focus:outline-none"
+              className="w-full rounded-full border border-gray-500 bg-background px-4 py-2.5 text-foreground outline-none placeholder:text-muted-foreground focus:border-ring focus:ring-0 focus:outline-none"
               style={{ boxShadow: "none" }}
               type="email"
               placeholder="Enter your email"
@@ -134,7 +134,7 @@ const Login = () => {
             <div className="relative">
               <input
                 id="password"
-                className="w-full rounded-full border border-input bg-background px-4 py-2.5 pr-11 text-foreground outline-none placeholder:text-muted-foreground focus:border-ring focus:ring-0 focus:outline-none"
+                className="w-full rounded-full border border-gray-500 bg-background px-4 py-2.5 pr-11 text-foreground outline-none placeholder:text-muted-foreground focus:border-ring focus:ring-0 focus:outline-none"
                 style={{ boxShadow: "none" }}
                 type={showPassword ? "text" : "password"}
                 placeholder="Enter your password"
@@ -192,7 +192,7 @@ const Login = () => {
           <button
             type="button"
             onClick={googleLogin}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-gray-400 bg-background py-2 text-sm font-medium text-foreground transition hover:bg-muted"
+            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-gray-500 bg-background py-2 text-sm font-medium text-foreground transition hover:bg-muted"
           >
             <img
               src="https://www.google.com/favicon.ico"

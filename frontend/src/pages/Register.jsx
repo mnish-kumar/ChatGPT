@@ -87,7 +87,7 @@ const Register = () => {
           <div className="flex gap-1">
             <input
               id="firstname"
-              className="w-1/2 border my-3 border-gray-500 outline-none rounded-full py-2.5 px-4"
+              className="w-1/2 border my-2 border-gray-500 placeholder:text-muted-foreground outline-none rounded-full py-2.5 px-4 focus:border-ring focus:ring-0 focus:outline-none"
               type="text"
               {...register("firstname", { required: true })}
               placeholder="FirstName"
@@ -96,7 +96,7 @@ const Register = () => {
 
             <input
               id="lastname"
-              className="w-1/2 border my-3 border-gray-500 outline-none rounded-full py-2.5 px-4"
+              className="w-1/2 border my-2 border-gray-500 placeholder:text-muted-foreground outline-none rounded-full py-2.5 px-4 focus:border-ring focus:ring-0 focus:outline-none"
               type="text"
               {...register("lastname", { required: true })}
               placeholder="LastName"
@@ -106,7 +106,7 @@ const Register = () => {
 
           <input
             id="username"
-            className="w-full border my-3 border-gray-500 outline-none rounded-full py-2.5 px-4"
+            className="w-full border my-2 border-gray-500 placeholder:text-muted-foreground outline-none rounded-full py-2.5 px-4 focus:border-ring focus:ring-0 focus:outline-none"
             type="text"
             placeholder="Enter your username"
             {...register("username", { required: true })}
@@ -114,18 +114,18 @@ const Register = () => {
           />
           <input
             id="email"
-            className="w-full border my-3 border-gray-500 outline-none rounded-full py-2.5 px-4"
+            className="w-full border my-2 border-gray-500 placeholder:text-muted-foreground outline-none rounded-full py-2.5 px-4 focus:border-ring focus:ring-0 focus:outline-none"
             type="email"
             placeholder="Enter your email"
             {...register("email", { required: true })}
             required
           />
 
-          <div className="mb-1">
+          
             <div className="relative">
               <input
                 id="password"
-                className="w-full rounded-full border border-gray-500 px-4 py-2.5 pr-11 text-foreground outline-none placeholder:text-muted-foreground focus:border-ring focus:ring-0 focus:outline-none"
+                className="w-full my-2 rounded-full border border-gray-500 px-4 py-2.5 pr-11 text-foreground outline-none placeholder:text-muted-foreground focus:border-ring focus:ring-0 focus:outline-none"
                 style={{ boxShadow: "none" }}
                 type={showPassword ? "text" : "password"}
                 placeholder="Enter 6 digit password"
@@ -169,7 +169,7 @@ const Register = () => {
                 {errors.password.message}
               </p>
             )}
-          </div>
+          
 
           <button
             type="submit"
@@ -179,16 +179,16 @@ const Register = () => {
             {isLoading ? "Creating account..." : "Create Account"}
           </button>
 
-          <div className="flex items-center gap-2">
-            <hr className="flex-1 border-gray-300" />
-            <span className="text-xs text-gray-400">OR</span>
-            <hr className="flex-1 border-gray-300" />
+          <div className="flex items-center gap-2 my-5">
+            <hr className="flex-1 border border-gray-300" />
+            <span className="text-xs text-muted-foreground">OR</span>
+            <hr className="flex-1 border border-gray-300" />
           </div>
 
           <button
             type="button"
             onClick={handleGoogleLogin}
-            className="mt-2 w-full flex items-center justify-center gap-2 border border-gray-400 text-gray-700 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition cursor-pointer"
+            className="mt-2 w-full flex items-center justify-center gap-2 border border-gray-500 text-foreground py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition cursor-pointer"
           >
             <img
               src="https://www.google.com/favicon.ico"
@@ -198,7 +198,7 @@ const Register = () => {
             Continue with Google
           </button>
 
-          <p className="text-center text-sm text-gray-500 mt-2">
+          <p className="text-center text-sm text-gray-700 mt-2">
             Already have an account?{" "}
             <Link
               to="/login"
