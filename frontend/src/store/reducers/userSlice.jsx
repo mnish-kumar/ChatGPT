@@ -105,14 +105,28 @@ const userSlice = createSlice({
         state.error = action.payload;
       });
 
-    // Logout 
-    builder.addCase(logoutUser.fulfilled, (state) => {
-      state.user = null;
-      state.accessToken = null;
-      state.isAuthenticated = false;
-      state.isLoading = false;
-      state.error = null;
-    });
+    // Logout
+    builder
+      .addCase(logoutUser.pending, (state) => {
+        state.user = null;
+        state.isAuthenticated = false;
+        state.isLoading = false;
+        state.error = null;
+      })
+      .addCase(logoutUser.fulfilled, (state) => {
+        state.user = null;
+        state.accessToken = null;
+        state.isAuthenticated = false;
+        state.isLoading = false;
+        state.error = null;
+      })
+      .addCase(logoutUser.rejected, (state, action) => {
+        state.user = null;
+        state.accessToken = null;
+        state.isAuthenticated = false;
+        state.isLoading = false;
+        state.error = action.payload;
+      });
 
     // Check Auth 
     builder

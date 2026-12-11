@@ -35,9 +35,9 @@ const UserProfile = () => {
   }, []);
 
   // Logout Handler
-  const handleLogout = async () => {
+  const handleLogout = () => {
     dispatch(logoutUser());
-    navigate("/");
+    navigate("/", { replace: true });
   };
 
   const [menuOpen, setMenuOpen] = useState(false);
