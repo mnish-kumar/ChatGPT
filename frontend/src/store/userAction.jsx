@@ -2,6 +2,7 @@ import { createAsyncThunk } from "@reduxjs/toolkit";
 import { login, register, logout, verify2FA } from "../api/auth.api";
 import api from "../api/axios";
 
+// Register
 export const registerUser = createAsyncThunk(
   "user/registerUser",
   async (userData, { rejectWithValue }) => {
@@ -18,7 +19,7 @@ export const registerUser = createAsyncThunk(
   },
 );
 
-// ─── Login
+// Login
 export const loginUser = createAsyncThunk(
   "user/login",
   async (credentials, { rejectWithValue }) => {
@@ -51,7 +52,7 @@ export const loginUser = createAsyncThunk(
   },
 );
 
-// ─── Logout
+// Logout
 export const logoutUser = createAsyncThunk(
   "user/logout",
   async (_, { rejectWithValue }) => {
@@ -64,7 +65,7 @@ export const logoutUser = createAsyncThunk(
   },
 );
 
-// ─── Check Auth (App start)
+// Check Auth (App start)
 export const checkAuth = createAsyncThunk(
   "user/checkAuth",
   async (_, { rejectWithValue }) => {
@@ -92,7 +93,7 @@ export const checkAuth = createAsyncThunk(
   },
 );
 
-// ─── Verify 2FA Login
+// Verify 2FA Login
 export const verify2FALogin = createAsyncThunk(
   "user/verify2FA",
   async ({ tempToken, otp }, { rejectWithValue }) => {
