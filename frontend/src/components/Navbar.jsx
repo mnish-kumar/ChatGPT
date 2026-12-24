@@ -86,7 +86,11 @@ const Navbar = () => {
                 <div key={l.to} className="relative px-2">
                   <Link
                     to={l.to}
-                    className="relative block rounded-full px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:text-slate-900"
+                    className={`relative block rounded-full border border-transparent px-3 py-2 text-sm font-medium text-slate-700 transition-all duration-300 ${
+                      isActive
+                        ? ""
+                        : "hover:border-amber-300 hover:bg-gradient-to-r hover:from-amber-100/80 hover:via-white/70 hover:to-orange-100/80 hover:text-slate-900"
+                    }`}
                   >
                     {l.label}
                   </Link>

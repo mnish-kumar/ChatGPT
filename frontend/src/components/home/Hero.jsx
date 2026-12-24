@@ -89,7 +89,7 @@ export default function Hero() {
             </motion.div>
           </motion.div>
 
-          <div className="mt-9 grid grid-cols-1 gap-7 sm:grid-cols-3">
+          <div className="mt-8 grid grid-cols-1 gap-7 sm:grid-cols-3">
             {[
               { k: "Smart Resume Analysis", v: "Discover your resume score, missing skills and ways to improve.", icon: FileSearch2 },
               { k: "AI Job Email Writer", v: "Create personalized job emails in seconds.", icon: Mail },
