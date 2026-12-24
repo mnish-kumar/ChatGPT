@@ -89,8 +89,8 @@ const Navbar = () => {
                     className={`relative block rounded-full border border-transparent px-3 py-2 text-sm font-medium text-slate-700 transition-all duration-300 ${
                       isActive
                         ? ""
-                        : "hover:border-amber-300 hover:bg-gradient-to-r hover:from-amber-100/80 hover:via-white/70 hover:to-orange-100/80 hover:text-slate-900"
-                    }`}
+                        : "hover:border-slate-300 hover:bg-linear-to-r hover:from-slate-200/80 hover:via-white/80 hover:to-[#B3C8CF]/60 hover:text-slate-900 hover:shadow-sm"
+                        }`}
                   >
                     {l.label}
                   </Link>
