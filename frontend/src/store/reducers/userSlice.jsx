@@ -32,7 +32,7 @@ const userSlice = createSlice({
       state.accessToken = action.payload;
       state.isAuthenticated = !!action.payload;
     },
-    // Error clear karo
+    // Error clear
     clearError: (state) => {
       state.error = null;
     },
