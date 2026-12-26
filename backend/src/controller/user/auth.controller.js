@@ -7,7 +7,6 @@ const userCache = require("../../cache/user.cache");
 const authRedisService = require("../../services/redis.service");
 const hash = require("../../utils/hash.utils");
 const { emailQueue } = require("../../broker/email.queue");
-
 const { getCookieOptions } = require("../../utils/cookieOptions");
 
 /**
@@ -294,6 +293,7 @@ async function logoutController(req, res) {
         ? jwt.verify(accessToken, process.env.JWT_SECRET)
         : null;
     } catch (err) {
+      await authRedisService.deleteRefreshToken(userId, sessionId);
       res.clearCookie("refreshToken", cookieOptions);
       res.clearCookie("sessionId", cookieOptions);
       return res.status(200).json({ success: true, message: "Logged out" });
@@ -319,7 +319,6 @@ async function logoutController(req, res) {
       message: "Logout successful",
     });
   } catch (error) {
-    console.error("Logout error:", error);
     return res.status(500).json({
       success: false,
       message: "Logout failed",
@@ -357,7 +356,7 @@ async function getMeController(req, res) {
       });
     }
 
-    // ── 2. DB query
+    // 2. DB query
     const user = await userModel
       .findById(userId)
       .select(
@@ -412,61 +411,43 @@ async function getMeController(req, res) {
  */
 async function refreshTokenController(req, res) {
   const cookieOptions = getCookieOptions(req);
-  const sessionId = req.cookies.sessionId;
-  const refreshToken = req.cookies.refreshToken;
+  const { refreshToken, sessionId } = req.cookies;
 
-  // If no cookies, user is not authenticated - this is normal on app startup
-  if (!refreshToken || !sessionId) {
-    return res.status(401).json({
-      success: false,
-      message: "Refresh token or session ID missing. Please login.",
+  const sendLoggedOut = () =>{
+    res.clearCookie("refreshToken", cookieOptions);
+    res.clearCookie("sessionId", cookieOptions);
+    return res.status(200).json({
+      success: true,
+      message: "USER_NOT_LOGGED_IN",
+      data: { user: null },
     });
   }
 
+  // If no cookies, user is not authenticated - this is normal on app startup
+  if (!refreshToken) return sendLoggedOut();
+
   try {
     // Identify the user from the refresh token itself.
-    let decodedJwt;
-    try {
-      decodedJwt = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
-    } catch (jwtError) {
-      if (jwtError.name === "TokenExpiredError") {
-        return res.status(401).json({
-          success: false,
-          message: "Refresh token has expired. Please login again.",
-        });
-      }
-      throw jwtError;
+    const {id: userId} = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
+    const decoded = await authRedisService.verifyRefreshToken(refreshToken, userId, sessionId);
+
+    if (!decoded) {
+      return sendLoggedOut();
     }
 
-    const userId = decodedJwt?.id;
+    const user = await userModel.findById(decoded.id).select("name email role");
 
-    if (!userId) {
-      return res.status(401).json({
-        success: false,
-        message: "Invalid refresh token payload. Please login again.",
-      });
-    }
+    if (!user) return sendLoggedOut();
 
-    const decoded = await authRedisService.verifyRefreshToken(
-      refreshToken,
-      userId,
-      sessionId,
-    );
+    const payload = { id: decoded.id, role: decoded.role };
 
     const newAccessToken = jwt.sign(
-      {
-        id: decoded.id,
-        role: decoded.role,
-      },
+      payload,
       process.env.JWT_SECRET,
       { expiresIn: "15m" },
     );
-
     const newRefreshToken = jwt.sign(
-      {
-        id: decoded.id,
-        role: decoded.role,
-      },
+      payload,
       process.env.JWT_REFRESH_SECRET,
       { expiresIn: "7d" },
     );
@@ -479,47 +460,35 @@ async function refreshTokenController(req, res) {
       sessionId,
     );
 
-    res.cookie("refreshToken", newRefreshToken, {
-      ...cookieOptions,
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    const options = { ...cookieOptions, maxAge: 7 * 24 * 60 * 60 * 1000 };
 
-    res.cookie("sessionId", sessionId, {
-      ...cookieOptions,
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    res.cookie("refreshToken", newRefreshToken, options);
+    res.cookie("sessionId", sessionId, options);
 
     return res.status(200).json({
       success: true,
       message: "Token refreshed successfully",
       accessToken: newAccessToken,
+      data: { user },
     });
   } catch (error) {
+    const sessionErrors = [
+      "Invalid refresh payload",
+      "user mismatch",
+      "not found in redis",
+      "does not match stored value",
+    ];
+
+  const invalidSession = ["TokenExpiredError", "JsonWebTokenError"].includes(error.name) ||
+  sessionErrors.some((msg) => error.message.includes(msg));
+
+    if (invalidSession) return sendLoggedOut();
+
     console.error("Refresh token error:", error.message);
-    
-    if (
-      error?.name === "TokenExpiredError" ||
-      error?.name === "JsonWebTokenError"
-    ) {
-      return res.status(401).json({
-        success: false,
-        message: "Unauthorized - Invalid token",
-      });
-    }
-
-    if (error.message.includes("not found in redis")) {
-      return res.status(401).json({
-        success: false,
-        message: "Session expired. Please login again.",
-      });
-    }
-
-    return res.status(401).json({
-      success: false,
-      message: "Failed to refresh token. Please login again.",
-    });
+    return res.status(500).json({ success: false, message: "Something went wrong" });
   }
 }
+
 
 /**
  * @route GET api/auth/verify-email/:token

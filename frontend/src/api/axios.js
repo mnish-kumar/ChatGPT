@@ -75,8 +75,13 @@ api.interceptors.response.use(
         const response = await api.post("/api/auth/refresh-token");
         const newAccessToken = response.data.accessToken;
 
-        const store = getApiStore();
-        store?.dispatch?.({
+        if (!newAccessToken) {
+          const sessionError = new Error("SESSION_ENDED");
+          sessionError.sessionEnded = true;
+          throw sessionError;
+        }
+
+        getApiStore()?.dispatch?.({
           type: "user/setAccessToken",
           payload: newAccessToken,
         });

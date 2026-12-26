@@ -70,21 +70,13 @@ export const checkAuth = createAsyncThunk(
   "user/checkAuth",
   async (_, { rejectWithValue }) => {
     try {
-      const refreshRes = await api.post("/api/auth/refresh-token");
-      const accessToken = refreshRes.data?.accessToken;
+      const res = await api.post("/api/auth/refresh-token");
+      const accessToken = res.data?.accessToken;
+      const user = res.data?.data?.user;
 
-      if (!accessToken) {
+      if (!accessToken || !user) {
         return rejectWithValue("Not authenticated");
       }
-
-      // refresh-token does not return user
-      const meRes = await api.get("/api/auth/get-me", {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      });
-
-      const user = meRes.data?.data;
 
       return { accessToken, user };
     } catch (error) {
