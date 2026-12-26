@@ -27,33 +27,41 @@ app.set('trust proxy', 1);
 
 
 const allowedOrigins = (process.env.FRONTEND_URL || "")
-  .split(",")
-  .map((s) => s.trim())
-  .filter(Boolean)
-  .map((origin) => origin.replace(/\/$/, ""));
-
-const normalizeOrigin = (value) => value?.replace(/\/$/, "");
+                                                      .split(",")
+                                                      .map((value) => value.trim())
+                                                      .filter(Boolean)
+                                                      .map((value) => {
+                                                        try {
+                                                          return new URL(value).origin;
+                                                        } catch {
+                                                          throw new Error(`Invalid FRONTEND_URL: ${value}`);
+                                                        }
+                                                      });
 
 const corsOptions = {
   origin: (origin, callback) => {
     if (!origin) return callback(null, true);
 
-    const normalizedOrigin = normalizeOrigin(origin);
-
     if (allowedOrigins.length === 0) {
       return callback(new Error("CORS: FRONTEND_URL not configured"), false);
     }
+
+    let normalizedOrigin;
+    try {
+      normalizedOrigin = new URL(origin).origin;
+    } catch {
+      return callback(new Error("CORS: Invalid origin"));
+    } 
 
     if (allowedOrigins.includes(normalizedOrigin)) {
       return callback(null, true);
     }
 
-    return callback(new Error(`CORS: Origin not allowed: ${origin}`), false);
+    return callback(new Error("CORS: Origin not allowed"));
   },
   credentials: true,
-  methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization", "Cookie"],
-  exposedHeaders: ["set-cookie"],
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
 };
 
 app.use(cors(corsOptions));
@@ -65,7 +73,11 @@ app.use(rateLimiter.globalAPIRateLimiter);
 
 // Health check endpoint
 app.get("/health", (req, res) => {
-  res.status(200).json({ status: "ok", timestamp: new Date().toISOString() });
+  res.status(200).json({ 
+    status: "ok", 
+    message: "Server health check passed",
+    timestamp: new Date().toISOString()
+  });
 });
 
 /* Routes */
