@@ -91,9 +91,9 @@ export default function Hero() {
 
           <div className="mt-8 grid grid-cols-1 gap-7 sm:grid-cols-3">
             {[
-              { k: "Smart Resume Analysis", v: "Discover your resume score, missing skills and ways to improve.", icon: FileSearch2 },
-              { k: "AI Job Email Writer", v: "Create personalized job emails in seconds.", icon: Mail },
-              { k: "AI Career Assistant", v: "Get career guidance, clear your doubts and prepare for interviews.", icon: MessagesSquare },
+              { k: "Smart Resume Analysis", v: "See how well your resume matches a job.", icon: FileSearch2 },
+              { k: "AI Job Email Writer", v: "Write a job email to HR in seconds.", icon: Mail },
+              { k: "AI Career Assistant", v: "Clear career doubts and prepare for interviews.", icon: MessagesSquare },
             ].map((item) => (
               <div
                 key={item.k}
