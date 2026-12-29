@@ -9,7 +9,7 @@ import {
 
 const initialState = {
   user: null,
-  accessToken: null, // ← memory me store
+  accessToken: null, // ← memory store
   isAuthenticated: false,
   isLoading: true,
   error: null,
