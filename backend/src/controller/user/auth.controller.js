@@ -10,6 +10,7 @@ const { emailQueue } = require("../../broker/email.queue");
 const { getCookieOptions } = require("../../utils/cookieOptions");
 const generateUsername = require("../../utils/helpers/generateUsername");
 const logger = require("../../config/logger");
+const formateUserData = require("../../utils/helpers/formatUser");
 
 /**
  * @route POST api/auth/register
@@ -245,21 +246,7 @@ async function loginController(req, res) {
       success: true,
       message: "Login successful",
       twoFactorRequired: false,
-      user: {
-        id: user._id,
-        fullname: user.fullname,
-        email: user.email,
-        username: user.username,
-        role: user.role,
-        isEmailVerified: user.isEmailVerified,
-        isActive: user.isActive,
-        plan: {
-          type: user.plan.type,
-          expiry: user.plan.expiry,
-        },
-        twoFactorEnabled: user.twoFactorAuth.enabled,
-        emailOtpEnabled: user.loginSecurity.emailOtpEnabled,
-      },
+      user: formateUserData(user),
       accessToken: accessToken,
     });
   } catch (err) {
