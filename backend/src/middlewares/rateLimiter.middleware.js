@@ -1,6 +1,7 @@
 const configRateLimiter = require("../config/rateLimiter.config");
 const { getClientIP, toManyRequest } = require("../utils/helpers/rateLimit.helper");
 const hashKey = require("../utils/hash.utils");
+const logger = require("../config/logger");
 
 const loginRateLimiter = async (req, res, next) => {
   const ip = getClientIP(req);
@@ -16,7 +17,7 @@ const loginRateLimiter = async (req, res, next) => {
     return next();
   } catch (err) {
     if (err instanceof Error) {
-      console.error("[RateLimit] Redis/system error on login:", err);
+      logger.error("[RateLimit] Redis/system error on login:", err);
 
       return res.status(503).json({
         success: false,
@@ -40,7 +41,7 @@ const registerRateLimiter = async (req, res, next) => {
     return next();
   } catch (err) {
     if (err instanceof Error) {
-      console.error("[RateLimit] Redis/system error on register:", err);
+      logger.error("[RateLimit] Redis/system error on register:", err);
       return res.status(503).json({
         success: false,
         message: "Registration service temporarily unavailable. Please try again shortly.",
@@ -56,6 +57,38 @@ const registerRateLimiter = async (req, res, next) => {
   }
 };
 
+const meRateLimiter = async (req, res, next) => {
+  const userId = req.user?.id;
+
+  if (!userId) {
+    return res.status(401).json({
+      success: false,
+      message: "Unauthorized",
+    });
+  }
+
+  try {
+    await configRateLimiter.userProfileLimiter.consume(userId);
+
+    return next();
+  } catch (err) {
+    if (err instanceof Error) {
+      logger.error("[RateLimit] Redis error:", err.message);
+
+      return res.status(503).json({
+        success: false,
+        message: "Rate limiting service unavailable.",
+      });
+    }
+
+    return toManyRequest(
+      res,
+      err,
+      "Too many profile requests. Try again later."
+    );
+  }
+};
+
 const globalAPIRateLimiter = async (req, res, next) => {
   const ip = getClientIP(req);
 
@@ -64,7 +97,7 @@ const globalAPIRateLimiter = async (req, res, next) => {
     next();
   } catch (err) {
     if (err instanceof Error) {
-      console.error("[RateLimit] Redis/system error on global API:", err);
+      logger.error("[RateLimit] Redis/system error on global API:", err);
       // Fail-open: degraded protection is acceptable here
       return next();
     }
@@ -129,7 +162,7 @@ const chatRoomCreateRateLimiter = async (req, res, next) => {
     next();
   } catch (err) {
      if (err instanceof Error) {
-      console.error("[RateLimit] chat room create error:", err.message);
+      logger.error("[RateLimit] chat room create error:", err.message);
       return res.status(503).json({ 
         success: false, 
         message: "Service unavailable." 
@@ -148,4 +181,5 @@ module.exports = {
   emailVerificationRateLimiter,
   twoFactorRateLimiter,
   chatRoomCreateRateLimiter,
+  meRateLimiter,
 };

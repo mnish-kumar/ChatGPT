@@ -73,15 +73,15 @@ app.use(rateLimiter.globalAPIRateLimiter);
 
 // Health check endpoint
 app.get("/health", (req, res) => {
-  res.status(200).json({ 
-    status: "ok", 
+  res.status(200).json({
+    status: "ok",
     message: "Server health check passed",
-    timestamp: new Date().toISOString()
+    timestamp: new Date().toISOString(),
   });
 });
 
 /* Routes */
-app.use('/api/auth', authRouter);
+app.use('/api/v1/auth', authRouter);
 app.use('/api/chat', compression(), chatRoute);
 app.use('/api/orders', orderRoute);
 app.use('/api/payment', paymentRoute);

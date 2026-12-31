@@ -5,8 +5,6 @@ const authMiddleware = require("../middlewares/auth.middleware");
 const redisRateLimiter = require("../middlewares/rateLimiter.middleware");
 const validators = require("../middlewares/validators.middleware");
 const passport = require("../config/passport");
-const authRedisService = require("../services/redis.service");
-const jwt = require("jsonwebtoken");
 
 
 /**
@@ -16,7 +14,7 @@ const jwt = require("jsonwebtoken");
  */
 router.post(
   "/register",
-  redisRateLimiter.registerRateLimiter,
+  // redisRateLimiter.registerRateLimiter,
   validators.registerValidators,
   authController.registerController,
 );
@@ -48,6 +46,7 @@ router.post("/logout", authMiddleware.createAuthMiddleware(), authController.log
 router.get(
   "/get-me",
   authMiddleware.createAuthMiddleware(["user"]),
+  redisRateLimiter.meRateLimiter,
   authController.getMeController,
 );
 

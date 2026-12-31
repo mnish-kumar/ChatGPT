@@ -34,10 +34,12 @@ const userSchema = new mongoose.Schema(
       required: true,
       unique: true,
       index: true,
+      trim: true,
+      lowercase: true,
+      index: true,
     },
     username: {
       type: String,
-      required: true,
       unique: true,
     },
     fullname: {
@@ -61,6 +63,16 @@ const userSchema = new mongoose.Schema(
     isEmailVerified: {
       type: Boolean,
       default: false,
+    },
+    emailVerifiedAt: {
+      type: Date,
+      default: null,
+    },
+    loginSecurity: {
+      emailOtpEnabled: {
+        type: Boolean,
+        default: true,
+      },
     },
     isActive: {
       type: Boolean,

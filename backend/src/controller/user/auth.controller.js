@@ -8,6 +8,8 @@ const authRedisService = require("../../services/redis.service");
 const hash = require("../../utils/hash.utils");
 const { emailQueue } = require("../../broker/email.queue");
 const { getCookieOptions } = require("../../utils/cookieOptions");
+const generateUsername = require("../../utils/helpers/generateUsername");
+const logger = require("../../config/logger");
 
 /**
  * @route POST api/auth/register
@@ -17,9 +19,8 @@ const { getCookieOptions } = require("../../utils/cookieOptions");
 async function registerController(req, res) {
   const cookieOptions = getCookieOptions(req);
   const {
-    email,
-    username,
     fullname: { firstname, lastname },
+    email,
     password,
   } = req.body;
 
@@ -32,6 +33,8 @@ async function registerController(req, res) {
       message: "User already exist !",
     });
   }
+
+  const username = await generateUsername(email);
 
   // Hash the password
   const genSalt = await bcrypt.genSalt(10);
@@ -46,7 +49,6 @@ async function registerController(req, res) {
     username,
     email,
     password: hashedPassword,
-    // plan is an object (see user.model.js) and has a default; keep it consistent
     plan: {
       type: "FREE",
       startDate: new Date(),
@@ -64,13 +66,18 @@ async function registerController(req, res) {
   });
 
   await emailQueue.add(
-  "UPGRADE_NUDGE",
-  { type: "UPGRADE_NUDGE", email: user.email, firstname: user.fullname.firstname, userId: user._id },
-  {
-    delay: 2 * 24 * 60 * 60 * 1000, // After 2 days
-    jobId: `upgrade-nudge-${user._id}`, // duplicate prevent
-  }
-);
+    "UPGRADE_NUDGE",
+    {
+      type: "UPGRADE_NUDGE",
+      email: user.email,
+      firstname: user.fullname.firstname,
+      userId: user._id,
+    },
+    {
+      delay: 2 * 24 * 60 * 60 * 1000, // After 2 days
+      jobId: `upgrade-nudge-${user._id}`, // duplicate prevent
+    },
+  );
 
   // Generate access token
   const accessToken = jwt.sign(
@@ -106,14 +113,20 @@ async function registerController(req, res) {
   return res.status(201).json({
     message: "User registered successfully",
     user: {
-      _id: user._id,
-      email: user.email,
-      username: user.username,
-      fullname: user.fullname,
-      role: user.role,
-      createdAt: user.createdAt,
-      plan: user.plan || null,
-    },
+        id: user._id,
+        fullname: user.fullname,
+        email: user.email,
+        username: user.username,
+        role: user.role,
+        isEmailVerified: user.isEmailVerified,
+        isActive: user.isActive,
+        plan: {
+          type: user.plan.type,
+          expiry: user.plan.expiry,
+        },
+        twoFactorEnabled: user.twoFactorAuth.enabled,
+        emailOtpEnabled: user.loginSecurity.emailOtpEnabled,
+      },
     accessToken: accessToken,
   });
 }
@@ -125,142 +138,137 @@ async function registerController(req, res) {
  */
 async function loginController(req, res) {
   const cookieOptions = getCookieOptions(req);
-  const { username, email, password } = req.body;
+  const { email, password } = req.body;
 
-  const query = [];
-  if (email) query.push({ email });
-  if (username) query.push({ username });
+  try {
+    const user = await userModel.findOne({ email }).select("+password");
 
-  const user = await userModel.findOne({ $or: query });
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid email or password",
+      });
+    }
 
-  if (!user) {
-    return res.status(400).json({
-      success: false,
-      message: "Invalid email or password",
+    // Compare the provided password with the hashed password in the database
+    const isPasswordValid = await bcrypt.compare(password, user.password);
+
+    if (!isPasswordValid) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid password !",
+      });
+    }
+
+    if (user.twoFactorAuth?.enabled) {
+      // Generate a temporary token with 2FA claim and short expiry (e.g., 5 minutes)
+      const tempToken = jwt.sign(
+        {
+          id: user._id,
+          twoFactorPending: true,
+        },
+        process.env.JWT_SECRET,
+        { expiresIn: "5m" },
+      );
+
+      await redisClient.set(`2fa:pending:${user._id}`, tempToken, "EX", 5 * 60);
+
+      return res.status(200).json({
+        success: true,
+        twoFactorRequired: true,
+        message: "OTP required",
+        tempToken,
+      });
+    }
+
+    const ip =
+      (req.headers["x-forwarded-for"] || "").toString().split(",")[0].trim() ||
+      req.socket.remoteAddress ||
+      "Unknown";
+    const userAgent = req.headers["user-agent"] || "Unknown";
+
+    await emailQueue.add("LOGIN", {
+      type: "LOGIN",
+      email: user.email,
+      firstname: user.fullname.firstname,
+      meta: {
+        ip,
+        userAgent,
+        time: new Date().toISOString(),
+      },
     });
-  }
 
-  if (!username) {
-    return res.status(400).json({
-      success: false,
-      message: "Username is required",
-    });
-  }
-
-  // Compare the provided password with the hashed password in the database
-  const isPasswordValid = await bcrypt.compare(password, user.password);
-
-  if (!isPasswordValid) {
-    return res.status(400).json({
-      success: false,
-      message: "Invalid password !",
-    });
-  }
-
-  if (user.twoFactorAuth?.enabled) {
-    // Generate a temporary token with 2FA claim and short expiry (e.g., 5 minutes)
-    const tempToken = jwt.sign(
+    // Generate access token
+    const accessToken = jwt.sign(
       {
         id: user._id,
-        twoFactorPending: true,
+        role: user.role,
+        isEmailVerified: user.isEmailVerified,
       },
       process.env.JWT_SECRET,
-      { expiresIn: "5m" },
+      {
+        expiresIn: "15m",
+      },
     );
 
-    await redisClient.set(
-      `2fa:pending:${user._id}`,
-      tempToken,
-      "EX",
-      5 * 60, 
+    // Generate refresh token
+    const refreshToken = jwt.sign(
+      {
+        id: user._id,
+        role: user.role,
+        isEmailVerified: user.isEmailVerified,
+      },
+      process.env.JWT_REFRESH_SECRET,
+      {
+        expiresIn: "7d",
+      },
     );
+
+    // Store refresh token in Redis
+    const { sessionId } = await authRedisService.setRefreshToken(
+      user._id.toString(),
+      refreshToken,
+      req,
+    );
+
+    res.cookie("refreshToken", refreshToken, {
+      ...cookieOptions,
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    res.cookie("sessionId", sessionId, {
+      ...cookieOptions,
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
 
     return res.status(200).json({
       success: true,
-      twoFactorRequired: true,
-      message: "OTP required",
-      tempToken,
+      message: "Login successful",
+      twoFactorRequired: false,
+      user: {
+        id: user._id,
+        fullname: user.fullname,
+        email: user.email,
+        username: user.username,
+        role: user.role,
+        isEmailVerified: user.isEmailVerified,
+        isActive: user.isActive,
+        plan: {
+          type: user.plan.type,
+          expiry: user.plan.expiry,
+        },
+        twoFactorEnabled: user.twoFactorAuth.enabled,
+        emailOtpEnabled: user.loginSecurity.emailOtpEnabled,
+      },
+      accessToken: accessToken,
+    });
+  } catch (err) {
+    logger.error("Login error:", err);
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
     });
   }
-
-  const ip = (req.headers["x-forwarded-for"] || "")
-    .toString()
-    .split(",")[0]
-    .trim() || req.socket.remoteAddress || "Unknown";
-  const userAgent = req.headers["user-agent"] || "Unknown";
-
-  await emailQueue.add("LOGIN", {
-    type: "LOGIN",
-    email: user.email,
-    firstname: user.fullname.firstname,
-    meta: {
-      ip,
-      userAgent,
-      time: new Date().toISOString(),
-    },
-  });
-
-  // Generate access token
-  const accessToken = jwt.sign(
-    {
-      id: user._id,
-      role: user.role,
-      isEmailVerified: user.isEmailVerified
-    },
-    process.env.JWT_SECRET,
-    {
-      expiresIn: "15m",
-    },
-  );
-
-  // Generate refresh token
-  const refreshToken = jwt.sign(
-    {
-      id: user._id,
-      role: user.role,
-      isEmailVerified: user.isEmailVerified,
-    },
-    process.env.JWT_REFRESH_SECRET,
-    {
-      expiresIn: "7d",
-    },
-  );
-
-  // Store refresh token in Redis
-  const { sessionId } = await authRedisService.setRefreshToken(
-    user._id.toString(),
-    refreshToken,
-    req,
-  );
-
-  res.cookie("refreshToken", refreshToken, {
-    ...cookieOptions,
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-  });
-
-  res.cookie("sessionId", sessionId, {
-    ...cookieOptions,
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-  });
-
-  return res.status(200).json({
-    success: true,
-    message: "Login successful",
-    twoFactorRequired: false,
-    user: {
-      _id: user._id,
-      email: user.email,
-      username: user.username,
-      fullname: user.fullname,
-      role: user.role,
-      createdAt: user.createdAt,
-      plan: user.plan || null,
-      twoFactorAuth: {
-        enabled: user?.twoFactorAuth?.enabled || false,
-      },
-    },
-    accessToken: accessToken,
-  });
 }
 
 /***
@@ -395,8 +403,6 @@ async function getMeController(req, res) {
       data: response,
     });
   } catch (err) {
-    console.error("[getMeController] error:", err);
-
     return res.status(500).json({
       success: false,
       message: "Internal Server Error",
@@ -413,7 +419,7 @@ async function refreshTokenController(req, res) {
   const cookieOptions = getCookieOptions(req);
   const { refreshToken, sessionId } = req.cookies;
 
-  const sendLoggedOut = () =>{
+  const sendLoggedOut = () => {
     res.clearCookie("refreshToken", cookieOptions);
     res.clearCookie("sessionId", cookieOptions);
     return res.status(200).json({
@@ -421,15 +427,22 @@ async function refreshTokenController(req, res) {
       message: "USER_NOT_LOGGED_IN",
       data: { user: null },
     });
-  }
+  };
 
   // If no cookies, user is not authenticated - this is normal on app startup
   if (!refreshToken) return sendLoggedOut();
 
   try {
     // Identify the user from the refresh token itself.
-    const {id: userId} = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
-    const decoded = await authRedisService.verifyRefreshToken(refreshToken, userId, sessionId);
+    const { id: userId } = jwt.verify(
+      refreshToken,
+      process.env.JWT_REFRESH_SECRET,
+    );
+    const decoded = await authRedisService.verifyRefreshToken(
+      refreshToken,
+      userId,
+      sessionId,
+    );
 
     if (!decoded) {
       return sendLoggedOut();
@@ -441,16 +454,12 @@ async function refreshTokenController(req, res) {
 
     const payload = { id: decoded.id, role: decoded.role };
 
-    const newAccessToken = jwt.sign(
-      payload,
-      process.env.JWT_SECRET,
-      { expiresIn: "15m" },
-    );
-    const newRefreshToken = jwt.sign(
-      payload,
-      process.env.JWT_REFRESH_SECRET,
-      { expiresIn: "7d" },
-    );
+    const newAccessToken = jwt.sign(payload, process.env.JWT_SECRET, {
+      expiresIn: "15m",
+    });
+    const newRefreshToken = jwt.sign(payload, process.env.JWT_REFRESH_SECRET, {
+      expiresIn: "7d",
+    });
 
     // Reuse the same sessionId so the frontend cookie remains consistent.
     await authRedisService.setRefreshToken(
@@ -479,16 +488,18 @@ async function refreshTokenController(req, res) {
       "does not match stored value",
     ];
 
-  const invalidSession = ["TokenExpiredError", "JsonWebTokenError"].includes(error.name) ||
-  sessionErrors.some((msg) => error.message.includes(msg));
+    const invalidSession =
+      ["TokenExpiredError", "JsonWebTokenError"].includes(error.name) ||
+      sessionErrors.some((msg) => error.message.includes(msg));
 
     if (invalidSession) return sendLoggedOut();
 
     console.error("Refresh token error:", error.message);
-    return res.status(500).json({ success: false, message: "Something went wrong" });
+    return res
+      .status(500)
+      .json({ success: false, message: "Something went wrong" });
   }
 }
-
 
 /**
  * @route GET api/auth/verify-email/:token
@@ -684,8 +695,7 @@ async function googleAuthController(req, res) {
     const user = req.user;
 
     const frontendUrl =
-      process.env.FRONTEND_URL?.split(",")[0].trim() ||
-      "http://localhost:5173";
+      process.env.FRONTEND_URL?.split(",")[0].trim() || "http://localhost:5173";
 
     // Access Token
     const accessToken = jwt.sign(
@@ -696,7 +706,7 @@ async function googleAuthController(req, res) {
       process.env.JWT_SECRET,
       {
         expiresIn: "15m",
-      }
+      },
     );
 
     // Refresh Token
@@ -708,14 +718,14 @@ async function googleAuthController(req, res) {
       process.env.JWT_REFRESH_SECRET,
       {
         expiresIn: "7d",
-      }
+      },
     );
 
     // Store refresh token in Redis
     const { sessionId } = await authRedisService.setRefreshToken(
       user._id.toString(),
       refreshToken,
-      req
+      req,
     );
 
     // Store cookies
@@ -730,20 +740,14 @@ async function googleAuthController(req, res) {
     });
 
     // Redirect with ONLY access token
-    return res.redirect(
-      `${frontendUrl}/oauth-success?token=${accessToken}`
-    );
-
+    return res.redirect(`${frontendUrl}/oauth-success?token=${accessToken}`);
   } catch (err) {
     console.error("googleCallback error:", err);
 
     const frontendUrl =
-      process.env.FRONTEND_URL?.split(",")[0].trim() ||
-      "http://localhost:5173";
+      process.env.FRONTEND_URL?.split(",")[0].trim() || "http://localhost:5173";
 
-    return res.redirect(
-      `${frontendUrl}/login?error=server_error`
-    );
+    return res.redirect(`${frontendUrl}/login?error=server_error`);
   }
 }
 

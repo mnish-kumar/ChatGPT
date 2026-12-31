@@ -11,14 +11,12 @@ const validateError = (req, res, next) => {
 
 // Registration validators
 const registerValidators = [
-  body("username")
-    .isLength({ min: 3, max: 30 })
-    .trim()
-    .isString()
-    .matches(/^[a-zA-Z0-9_]+$/)
-    .withMessage("Username can only contain letters, numbers, and underscores"),
   body("email")
     .trim()
+    .notEmpty()
+    .withMessage("Email is required")
+    .isString()
+    .withMessage("Email must be a string")
     .isEmail()
     .withMessage("Invalid email address"),
   body("password")
@@ -51,21 +49,20 @@ const registerValidators = [
 
 // Login validators
 const loginValidators = [
-  body("username")
-    .optional({ values: "falsy" })
-    .isLength({ min: 3 })
-    .isString()
-    .withMessage("Username must be a string"),
-
   body("email")
-    .optional({ values: "falsy" })
+    .trim()
+    .notEmpty()
+    .withMessage("Email is required")
+    .isString()
+    .withMessage("Email must be a string")
     .isEmail()
-    .normalizeEmail()
     .withMessage("Invalid email address"),
 
   body("password")
-    .isLength({ min: 6 })
-    .withMessage("Password must be at least 6 characters long"),
+    .notEmpty()
+    .withMessage("Password is required")
+    .isString()
+    .withMessage("Password must be a string"),
 
   validateError,
 ];
@@ -135,7 +132,7 @@ const sendVerificationEmailValidators = [
     .withMessage("Email is required")
     .isEmail()
     .withMessage("Invalid email format")
-    .normalizeEmail(),
+    .toLowerCase(),
   validateError,
 ];
 
@@ -146,4 +143,5 @@ module.exports = {
   verifyResetTokenValidators,
   resetPasswordValidators,
   sendVerificationEmailValidators,
+  validateError,
 };
