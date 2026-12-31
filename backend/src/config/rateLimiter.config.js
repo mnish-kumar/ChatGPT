@@ -1,5 +1,6 @@
 const { RateLimiterRedis, RateLimiterMemory } = require("rate-limiter-flexible");
 const { redisClient } = require("../config/redis")
+const hashKey = require("../utils/hash.utils");
 
 function makeLimiter(opts) {
   return new RateLimiterRedis({
@@ -41,7 +42,7 @@ const loginByUser = new makeLimiter({
   duration: 60 * 15,
   blockDuration: 60 * 15,
   inMemoryBlockOnConsumed: 5,
-  inMemoryBlockDuration: 60 * 30,
+  inMemoryBlockDuration: 60 * 15 ,
 });
 
 
@@ -56,7 +57,19 @@ const registerByIP = new makeLimiter({
   duration: 60 * 15,
   blockDuration: 60 * 15,
   inMemoryBlockOnConsumed: 5,
-  inMemoryBlockDuration: 60 * 30,
+  inMemoryBlockDuration: 60 * 15,
+});
+
+/**
+ * User - me
+ * Limit the number of times a user can fetch their own profile.
+ */
+const userProfileLimiter = new makeLimiter({
+  storeClient: redisClient,
+  keyPrefix: "user_profile",
+  points: 60,
+  duration: 60, // 1 minute window
+  blockDuration: 60 * 5, // Block for 5 minutes after exceeding the limit
 });
 
 
@@ -169,6 +182,11 @@ const socketIPLimiterHour = makeLimiter({
   blockDuration: 60 * 60,
 });
 
+const resetLoginAttempts = async (email) => {
+  const userKey = hashKey.hashKey(email.toLowerCase().trim());
+  await loginByUser.delete(userKey);
+}
+
 module.exports = {
   chatFreeLimiterMinute,
   chatFreeLimiterHour,
@@ -186,4 +204,6 @@ module.exports = {
   emailVerificationLimiter,
   twoFactorLimiter,
   chatRoomCreateLimiter,
+  userProfileLimiter,
+  resetLoginAttempts,
 };

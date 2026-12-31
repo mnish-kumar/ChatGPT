@@ -14,7 +14,7 @@ const passport = require("../config/passport");
  */
 router.post(
   "/register",
-  // redisRateLimiter.registerRateLimiter,
+  redisRateLimiter.registerRateLimiter,
   validators.registerValidators,
   authController.registerController,
 );
