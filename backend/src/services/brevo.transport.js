@@ -18,7 +18,7 @@ const sendEmail = async ({ to, subject, html }) => {
       htmlContent: html,
     });
 
-    logger.log("Email sent successfully ✅");
+    logger.info("Email sent successfully ✅");
   } catch (error) {
     logger.error("Brevo email error:", error.response?.body || error);
     throw error;
