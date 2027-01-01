@@ -8,7 +8,7 @@ const passport = require("../config/passport");
 
 
 /**
- * @route POST api/auth/register
+ * @route POST api/v1/auth/register
  * @desc Register a new user and return JWT token in cookie
  * @access Public
  */
@@ -20,7 +20,7 @@ router.post(
 );
 
 /**
- * @route POST api/auth/login
+ * @route POST api/v1/auth/login
  * @desc Login user and return JWT token in cookie
  * @access Public
  */
@@ -32,14 +32,38 @@ router.post(
 );
 
 /**
- * @route POST api/auth/logout
+ * @route POST api/v1/auth/logout
  * @desc Clear token from user cookies and add token to blacklist
  * @access Public
  */
 router.post("/logout", authMiddleware.createAuthMiddleware(), authController.logoutController);
 
 /**
- * @route GET api/auth/get-me
+ * @route PATCH api/v1/auth/me/update-username
+ * @desc Update the username of the currently logged-in user
+ * @access Private
+ */
+router.patch(
+  "/me/update-username", 
+  authMiddleware.createAuthMiddleware(["user"]),
+  validators.updateUsernameValidators,
+  authController.updateUsernameController
+);
+
+/**
+ * @route GET api/v1/auth/check-username/:username
+ * @desc Check if a username is available for the currently logged-in user
+ * @access Private
+ */
+router.get(
+  "/check-username/:username",
+  authMiddleware.createAuthMiddleware(["user"]),
+  redisRateLimiter.checkUsernameRateLimiter,
+  authController.checkUsernameAvailabilityController
+)
+
+/**
+ * @route GET api/v1/auth/get-me
  * @desc Get current logged in user details
  * @access Private
  */
@@ -51,7 +75,7 @@ router.get(
 );
 
 /**
- * @route POST api/auth/refresh-token
+ * @route POST api/v1/auth/refresh-token
  * @desc Refresh access token using refresh token
  * @access Private
  */
@@ -59,7 +83,7 @@ router.post("/refresh-token", authController.refreshTokenController);
 
 
 /**
- * @route POST api/auth/send-verification-email
+ * @route POST api/v1/auth/send-verification-email
  * @desc Send email verification link to user's email
  * @access Private
  */

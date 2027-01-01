@@ -21,8 +21,7 @@ const loginRateLimiter = async (req, res, next) => {
 
       return res.status(503).json({
         success: false,
-        message:
-          "Authentication service temporarily unavailable. Please try again shortly.",
+        message: "Authentication service temporarily unavailable. Please try again shortly.",
       });
     }
 
@@ -88,6 +87,29 @@ const meRateLimiter = async (req, res, next) => {
     );
   }
 };
+
+const checkUsernameRateLimiter = async (req, res, next) => {
+  const username = (req.query.username || "").trim().toLowerCase();
+
+  try {
+    await configRateLimiter.checkUsernameRateLimiter.consume(username);
+    return next();
+  } catch (err) {
+    if (err instanceof Error) {
+      logger.error("[RateLimit] Redis/system error on check username:", err);
+      return res.status(503).json({
+        success: false,
+        message: "Username check service temporarily unavailable. Please try again shortly.",
+      });
+    }
+
+    return toManyRequest(
+      res,
+      err,
+      "Too many username check attempts. Try again later."
+    );
+  }
+}
 
 const globalAPIRateLimiter = async (req, res, next) => {
   const ip = getClientIP(req);
@@ -182,4 +204,5 @@ module.exports = {
   twoFactorRateLimiter,
   chatRoomCreateRateLimiter,
   meRateLimiter,
+  checkUsernameRateLimiter
 };

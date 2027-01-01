@@ -67,6 +67,21 @@ const loginValidators = [
   validateError,
 ];
 
+// Update Username validators
+const updateUsernameValidators = [
+  body("username")
+    .trim()
+    .toLowerCase()
+    .notEmpty()
+    .withMessage("Username is required")
+    .isLength({ min: 3, max: 30 })
+    .withMessage("Username must be between 3 and 30 characters")
+    .not().matches(/^\.|\.$|\.\./).withMessage("Username cannot start/end with dot or have double dot")
+    .matches(/^[a-z0-9._]+$/).withMessage("Only letters, numbers, dot and underscore allowed"),
+
+  validateError,
+];
+
 // Request Password Reset validators
 const requestPasswordResetValidators = [
   body("email")
@@ -144,4 +159,5 @@ module.exports = {
   resetPasswordValidators,
   sendVerificationEmailValidators,
   validateError,
+  updateUsernameValidators,
 };

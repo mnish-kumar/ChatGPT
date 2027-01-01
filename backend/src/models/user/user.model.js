@@ -43,6 +43,8 @@ const userSchema = new mongoose.Schema(
       type: String,
       unique: true,
     },
+    
+    usernameChangedAt: { type: Date, default: null },
 
     fullname: {
       firstname: {
