@@ -38,10 +38,12 @@ const userSchema = new mongoose.Schema(
       lowercase: true,
       index: true,
     },
+
     username: {
       type: String,
       unique: true,
     },
+
     fullname: {
       firstname: {
         type: String,
@@ -52,32 +54,39 @@ const userSchema = new mongoose.Schema(
         required: true,
       },
     },
+
     password: {
       type: String,
       required: false,
     },
+
     googleId: {
       type: String,
       default: null, // null for normal users
     },
+
     isEmailVerified: {
       type: Boolean,
       default: false,
     },
+
     emailVerifiedAt: {
       type: Date,
       default: null,
     },
+
     loginSecurity: {
       emailOtpEnabled: {
         type: Boolean,
         default: true,
       },
     },
+
     isActive: {
       type: Boolean,
       default: true,
     },
+
     plan: {
       type: planSchema,
       default: () => ({
@@ -85,6 +94,7 @@ const userSchema = new mongoose.Schema(
         startDate: new Date()
       }),
     },
+    
     role: {
       type: String,
       enum: ["user", "admin"],
