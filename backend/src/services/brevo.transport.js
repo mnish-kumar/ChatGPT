@@ -1,4 +1,5 @@
 const SibApiV3Sdk = require("sib-api-v3-sdk");
+const logger = require("../config/logger");
 
 const client = SibApiV3Sdk.ApiClient.instance;
 client.authentications["api-key"].apiKey = process.env.BREVO_API_KEY;
@@ -17,9 +18,9 @@ const sendEmail = async ({ to, subject, html }) => {
       htmlContent: html,
     });
 
-    console.log("Email sent successfully ✅");
+    logger.log("Email sent successfully ✅");
   } catch (error) {
-     console.error("Brevo email error:", error.response?.body || error);
+    logger.error("Brevo email error:", error.response?.body || error);
     throw error;
   }
 };
