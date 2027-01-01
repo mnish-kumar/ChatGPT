@@ -23,9 +23,19 @@ function generateVerificationToken() {
   return crypto.randomBytes(32).toString("hex");
 }
 
+const generateOTP = () => {
+  return crypto.randomInt(0, 1000000).toString().padStart(6, '0'); // Generates a 6-digit OTP
+}
+
+const verifyOTP = (inputOtp, storedOtp) => {
+  return inputOtp === storedOtp;
+}
+
 module.exports = {
   hashKey,
   hashToken,
   expectedSignature,
-  generateVerificationToken
+  generateVerificationToken,
+  generateOTP,
+  verifyOTP,
 };
