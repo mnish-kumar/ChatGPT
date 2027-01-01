@@ -11,9 +11,10 @@ const { getCookieOptions } = require("../../utils/cookieOptions");
 const generateUsername = require("../../utils/helpers/generateUsername");
 const logger = require("../../config/logger");
 const formateUserData = require("../../utils/helpers/formatUser");
+const configRateLimiter = require("../../config/rateLimiter.config");
 
 /**
- * @route POST api/auth/register
+ * @route POST api/v1/auth/register
  * @desc Register a new user and return JWT token in cookie
  * @access Public
  */
@@ -114,32 +115,32 @@ async function registerController(req, res) {
   return res.status(201).json({
     message: "User registered successfully",
     user: {
-        id: user._id,
-        fullname: user.fullname,
-        email: user.email,
-        username: user.username,
-        role: user.role,
-        isEmailVerified: user.isEmailVerified,
-        isActive: user.isActive,
-        plan: {
-          type: user.plan.type,
-          expiry: user.plan.expiry,
-        },
-        twoFactorEnabled: user.twoFactorAuth.enabled,
-        emailOtpEnabled: user.loginSecurity.emailOtpEnabled,
+      id: user._id,
+      fullname: user.fullname,
+      email: user.email,
+      username: user.username,
+      role: user.role,
+      isEmailVerified: user.isEmailVerified,
+      isActive: user.isActive,
+      plan: {
+        type: user.plan.type,
+        expiry: user.plan.expiry,
       },
+      twoFactorEnabled: user.twoFactorAuth.enabled,
+      emailOtpEnabled: user.loginSecurity.emailOtpEnabled,
+    },
     accessToken: accessToken,
   });
 }
 
 /**
- * @route POST api/auth/login
+ * @route POST api/v1/auth/login
  * @desc Login user and return JWT token in cookie
  * @access Public
  */
 async function loginController(req, res) {
-  const cookieOptions = getCookieOptions(req);
-  const { email, password } = req.body;
+  const email = req.body.email?.trim().toLowerCase();
+  const { password } = req.body;
 
   try {
     const user = await userModel.findOne({ email }).select("+password");
@@ -162,6 +163,8 @@ async function loginController(req, res) {
     }
 
     if (user.twoFactorAuth?.enabled) {
+      await redisClient.del(`login:otp:${user._id}`);
+
       // Generate a temporary token with 2FA claim and short expiry (e.g., 5 minutes)
       const tempToken = jwt.sign(
         {
@@ -177,29 +180,96 @@ async function loginController(req, res) {
       return res.status(200).json({
         success: true,
         twoFactorRequired: true,
-        message: "OTP required",
+        message: "Authenticator code required",
         tempToken,
       });
     }
 
-    const ip =
-      (req.headers["x-forwarded-for"] || "").toString().split(",")[0].trim() ||
-      req.socket.remoteAddress ||
-      "Unknown";
-    const userAgent = req.headers["user-agent"] || "Unknown";
+    const otp = hash.generateOTP();
+    const hashedOtp = hash.hashKey(otp);
 
-    await emailQueue.add("LOGIN", {
-      type: "LOGIN",
+    await redisClient.set(`login:otp:${user._id}`, hashedOtp, "EX", 5 * 60);
+    await emailQueue.add("LOGIN_OTP", {
+      type: "LOGIN_OTP",
       email: user.email,
       firstname: user.fullname.firstname,
-      meta: {
-        ip,
-        userAgent,
-        time: new Date().toISOString(),
-      },
+      otp,
     });
 
-    // Generate access token
+    return res.status(200).json({
+      success: true,
+      message: "If the credentials are valid, a verification code has been sent. Please check your email.",
+      twoFactorRequired: false,
+      requiresVerification: true,
+    });
+  } catch (err) {
+    logger.error("Login error:", err);
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+  }
+}
+
+/**
+ * @route POST api/v1/auth/verify-login-otp
+ * @desc Verify the OTP sent to user's email during login
+ * @access Public
+ */
+async function verifyLoginOtpController(req, res) {
+  const cookieOptions = getCookieOptions(req);
+  const email = req.body.email?.trim().toLowerCase();
+  const { otp } = req.body;
+
+  try {
+    const user = await userModel.findOne({ email });
+
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid email or OTP",
+      });
+    }
+
+    if (user.twoFactorAuth?.enabled) {
+      return res.status(400).json({
+        success: false,
+        message: "Use your authenticator app to verify login",
+      });
+    }
+
+    const otpKey = `login:otp:${user._id}`;
+    const storedHashedOtp = await redisClient.get(otpKey);
+    if (!storedHashedOtp) {
+      return res.status(400).json({
+        success: false,
+        message: "OTP expired or invalid",
+      });
+    }
+
+    const isOtpValid = typeof otp === "string" && hash.verifyOTP(otp, storedHashedOtp);
+
+    if (!isOtpValid) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid OTP",
+      });
+    }
+
+    const consumed = await redisClient.eval(
+      "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) else return 0 end",
+      1,
+      otpKey,
+      storedHashedOtp,
+    );
+    if (!consumed) {
+      return res.status(400).json({
+        success: false,
+        message: "OTP expired or invalid",
+      });
+    }
+
+    // OTP is valid, proceed to generate tokens
     const accessToken = jwt.sign(
       {
         id: user._id,
@@ -242,15 +312,30 @@ async function loginController(req, res) {
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
+    const ip = (req.headers["x-forwarded-for"] || "").toString().split(",")[0].trim() ||
+      req.socket.remoteAddress ||
+      "Unknown";
+    const userAgent = req.headers["user-agent"] || "Unknown";
+
+    await emailQueue.add("LOGIN", {
+      type: "LOGIN",
+      email: user.email,
+      firstname: user.fullname.firstname,
+      meta: {
+        ip,
+        userAgent,
+        time: new Date().toISOString(),
+      },
+    });
+
     return res.status(200).json({
       success: true,
       message: "Login successful",
-      twoFactorRequired: false,
       user: formateUserData(user),
-      accessToken: accessToken,
+      accessToken,
     });
   } catch (err) {
-    logger.error("Login error:", err);
+    logger.error("verifyLoginOtpController error:", err);
     return res.status(500).json({
       success: false,
       message: "Internal server error",
@@ -318,6 +403,99 @@ async function logoutController(req, res) {
       success: false,
       message: "Logout failed",
     });
+  }
+}
+
+/**
+ * @route PATCH api/v1/auth/me/update-username
+ * @desc Update the username of the currently logged-in user
+ * @access Private
+ */
+const RESERVED = ["admin", "support", "api", "login", "register", "me"];
+const USERNAME_REGEX = /^[a-z0-9._]{3,20}$/;
+async function updateUsernameController(req, res) {
+  const userId = req.user?._id;
+  const username = (req.body.username || "").trim().toLowerCase();
+
+  if (!userId) {
+    return res.status(401).json({ success: false, message: "Unauthorized" });
+  }
+
+  if (RESERVED.includes(username)) {
+    return res.status(400).json({ success: false, message: "This username is not allowed" });
+  }
+
+  try {
+    const user = await userModel.findById(userId);
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    if (user.username === username) {
+      return res.json({ success: true, message: "Username already set", user: formatUser(user) });
+    }
+
+    if (user.usernameChangedAt) {
+      const nextChangeAt = new Date(user.usernameChangedAt);
+      nextChangeAt.setDate(nextChangeAt.getDate() + 30);
+
+      if (new Date() < nextChangeAt) {
+        return res.status(403).json({
+          success: false,
+          message: "Username can be changed once in 30 days",
+          nextChangeAt,
+        });
+      }
+    }
+
+    user.username = username;
+    user.usernameChangedAt = new Date();
+    await user.save();
+
+    return res.json({
+      success: true,
+      message: "Username updated successfully",
+      user: formatUser(user),
+    });
+  } catch (err) {
+    logger.error("updateUsernameController error:", err);
+    if (err.code === 11000) {
+      return res.status(409).json({ success: false, message: "Username already taken" });
+    }
+    return res.status(500).json({ success: false, message: "Internal server error" });
+  }
+}
+
+/**
+ * @route GET api/v1/auth/check-username/:username
+ * @desc Check if a username is available for the currently logged-in user
+ * @access Private
+ */
+async function checkUsernameAvailabilityController(req, res) {
+  const username = (req.query.username || "").trim().toLowerCase();
+
+  if (!USERNAME_REGEX.test(username) || username.startsWith(".") || username.endsWith(".") || username.includes("..")) {
+    return res.json({ success: true, available: false, message: "Invalid username format" });
+  }
+
+  if (RESERVED.includes(username)) {
+    return res.json({ success: true, available: false, message: "This username is not allowed" });
+  }
+
+  try {
+    const exist = await userModel.exists({
+      username,
+      _id: { $ne: req.user._id },
+    });
+
+    return res.json({
+      success: true,
+      available: !exist,
+      message: exist ? "Username already taken" : "Username available",
+    });
+  } catch (err) {
+    logger.error("checkUsernameAvailabilityController error:", err);
+    return res.status(500).json({ success: false, available: false, message: "Internal server error" });
   }
 }
 
@@ -748,4 +926,7 @@ module.exports = {
   sendVerificationEmailController,
   resendVerificationEmailController,
   googleAuthController,
+  updateUsernameController,
+  checkUsernameAvailabilityController,
+  verifyLoginOtpController
 };

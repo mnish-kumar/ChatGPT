@@ -67,6 +67,22 @@ const loginValidators = [
   validateError,
 ];
 
+const verifyLoginOtpValidators = [
+  body("email")
+    .trim()
+    .notEmpty()
+    .withMessage("Email is required")
+    .isEmail()
+    .withMessage("Invalid email address")
+    .toLowerCase(),
+  body("otp")
+    .isString()
+    .withMessage("OTP must be a string")
+    .matches(/^\d{6}$/)
+    .withMessage("OTP must be 6 digits"),
+  validateError,
+];
+
 // Update Username validators
 const updateUsernameValidators = [
   body("username")
@@ -154,6 +170,7 @@ const sendVerificationEmailValidators = [
 module.exports = {
   registerValidators,
   loginValidators,
+  verifyLoginOtpValidators,
   requestPasswordResetValidators,
   verifyResetTokenValidators,
   resetPasswordValidators,

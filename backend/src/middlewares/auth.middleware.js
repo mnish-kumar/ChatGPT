@@ -21,7 +21,7 @@ function createAuthMiddleware(roles = []) {
     try {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-      if (!decoded || !decoded.id) {
+      if (!decoded || !decoded.id || decoded.twoFactorPending) {
         return res.status(401).json({
           success: false,
           message: "Unauthorized",

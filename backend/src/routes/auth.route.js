@@ -32,6 +32,18 @@ router.post(
 );
 
 /**
+ * @route POST api/v1/auth/verify-login-otp
+ * @desc Verify the OTP sent to user's email during login
+ * @access Public
+ */
+router.post(
+  "/verify-login-otp",
+  redisRateLimiter.twoFactorRateLimiter,
+  validators.verifyLoginOtpValidators,
+  authController.verifyLoginOtpController,
+);
+
+/**
  * @route POST api/v1/auth/logout
  * @desc Clear token from user cookies and add token to blacklist
  * @access Public
