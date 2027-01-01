@@ -14,7 +14,6 @@ function makeLimiter(opts) {
   });
 }
 
-
 /**
  * Login — per IP
  * 5 attempts per 15 min window; 1-hour block after exhaustion.
@@ -30,7 +29,6 @@ const loginByIP = new makeLimiter({
   inMemoryBlockDuration: 60 * 30,
 });
 
-
 /**
  * Login — per user (hashed email)
  * Prevents distributed attacks targeting a single account from many IPs.
@@ -45,6 +43,17 @@ const loginByUser = new makeLimiter({
   inMemoryBlockDuration: 60 * 15 ,
 });
 
+/**
+ * Check Username Availability — per IP
+ * Prevents abuse of username availability checks.
+ */
+const checkUsernameRateLimiter = new makeLimiter({
+  storeClient: redisClient,
+  keyPrefix: "check_username",
+  points: 10,
+  duration: 60,
+  blockDuration: 60 * 5,
+});
 
 /**
  * Register — per IP
@@ -72,7 +81,6 @@ const userProfileLimiter = new makeLimiter({
   blockDuration: 60 * 5, // Block for 5 minutes after exceeding the limit
 });
 
-
 /**
  * Global API — per IP
  * Loose general-purpose throttle for all routes.
@@ -86,7 +94,6 @@ const globalAPIByIP = new makeLimiter({
   inMemoryBlockDuration: 30,
 });
 
-
 /**
  * Password Reset — per user
  * Prevents abuse of password reset functionality.
@@ -99,7 +106,6 @@ const passwordResetLimiter = new makeLimiter({
   blockDuration: 60 * 60,
 });
 
-
 const emailVerificationLimiter = new makeLimiter({
   storeClient: redisClient,
   keyPrefix: "rl:email_verification",
@@ -107,7 +113,6 @@ const emailVerificationLimiter = new makeLimiter({
   duration: 60 * 60, 
   blockDuration: 60 * 60,
 })
-
 
 const twoFactorLimiter = new makeLimiter({
   storeClient: redisClient,
@@ -206,4 +211,5 @@ module.exports = {
   chatRoomCreateLimiter,
   userProfileLimiter,
   resetLoginAttempts,
+  checkUsernameRateLimiter,
 };
