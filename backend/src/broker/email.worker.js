@@ -12,6 +12,7 @@ const emailWorker = new Worker(
       type,
       email,
       firstname,
+      otp,
       expiry,
       orderId,
       paymentId,
@@ -35,6 +36,10 @@ const emailWorker = new Worker(
 
       case "LOGIN":
         await emailService.sendLoginAlertEmail(email, firstname, meta);
+        break;
+
+      case "LOGIN_OTP":
+        await emailService.sendLoginOtpEmail(email, firstname, otp);
         break;
 
       case "PASSWORD_RESET":

@@ -1,3 +1,4 @@
+const logger = require("../config/logger");
 const sendEmail = require("./brevo.transport");
 
 const APP_NAME = process.env.APP_NAME || "JarviSync";
@@ -217,6 +218,28 @@ const sendLoginAlertEmail = async (email, firstname, meta = {}) => {
   }
 };
 
+// Login OTP Email
+const sendLoginOtpEmail = async (email, firstname, otp) => {
+  try {
+    await sendEmail({
+      to: email,
+      subject: `Your ${APP_NAME} Login OTP`,
+      html: `
+      <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+        <h2>Hi ${firstname},</h2>
+        <p>Your One-Time Password (OTP) for logging into your ${APP_NAME} account is:</p>
+        <h1 style="font-size:24px;color:#4F46E5;margin:16px 0;">${otp}</h1>
+        <p>This OTP is valid for <strong>5 minutes</strong>.</p>
+        <p>If you did not request this OTP, please secure your account immediately.</p>
+        <hr/>
+        <small>Never share this OTP with anyone.</small>
+      </div>`,
+    });
+  } catch (err) {
+    logger.error("❌ Login OTP email failed:", err.message);
+  }
+};
+
 // Password Reset Email
 const sendPasswordResetEmail = async (email, resetLink) => {
   try {
@@ -354,6 +377,7 @@ const sendUpgradeNudgeEmail = async (email, firstname) => {
     });
   } catch (err) {
     console.error("Upgrade nudge email failed:", err.message);
+    logger.error("Upgrade nudge email failed:", err.message);
   }
 };
 
@@ -366,4 +390,5 @@ module.exports = {
   sendExpiryReminderEmail,
   sendPlanExpiredEmail,
   sendUpgradeNudgeEmail,
+  sendLoginOtpEmail,
 };
