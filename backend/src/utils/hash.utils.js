@@ -28,7 +28,17 @@ const generateOTP = () => {
 }
 
 const verifyOTP = (inputOtp, storedOtp) => {
-  return inputOtp === storedOtp;
+  if (typeof inputOtp !== "string" || typeof storedOtp !== "string") {
+    return false;
+  }
+
+  const inputHash = Buffer.from(hashKey(inputOtp), "hex");
+  const storedHash = Buffer.from(storedOtp, "hex");
+
+  return (
+    inputHash.length === storedHash.length &&
+    crypto.timingSafeEqual(inputHash, storedHash)
+  );
 }
 
 module.exports = {
