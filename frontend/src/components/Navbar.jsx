@@ -160,7 +160,7 @@ const Navbar = () => {
                       key={l.to}
                       to={l.to}
                       onClick={closeMenu}
-                      className="rounded-2xl px-4 py-3 text-sm font-medium text-black transition-colors hover:bg-white/35"
+                      className="rounded-2xl px-4 py-3 text-sm font-medium text-black transition-colors hover:bg-white"
                     >
                       {l.label}
                     </Link>
