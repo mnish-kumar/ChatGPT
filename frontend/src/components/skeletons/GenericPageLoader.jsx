@@ -14,7 +14,7 @@ function PageSpinner({ className, ...props }) {
 
 const PageLoader = () => {
   return (
-    <div className="flex items-center gap-4">
+    <div className="fixed inset-0 flex items-center justify-center bg-background">
       <PageSpinner />
     </div>
   );

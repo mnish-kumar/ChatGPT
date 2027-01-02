@@ -2,7 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import { Link } from "react-router-dom";
 
 const NotFound = () => (
-  <section className="flex min-h-screen items-center justify-center bg-[#F1F0E8] px-6 py-16 font-sans text-slate-900">
+  <section className="flex min-h-screen items-center justify-center bg-[#e8e2b1] px-6 py-16 font-sans text-slate-900">
     <div className="w-full max-w-xl text-center">
       <p className="text-sm font-semibold uppercase tracking-[0.3em] text-[#7896A0]">
         Page not found
@@ -19,7 +19,7 @@ const NotFound = () => (
       </p>
       <Link
         to="/"
-        className="mt-8 inline-flex items-center gap-2 rounded-full bg-[#89A8B2] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-slate-900/10 transition-colors hover:bg-[#7896A0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7896A0]"
+        className="mt-8 inline-flex items-center gap-2 rounded-full bg-[#52acca] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-slate-900/10 transition-colors hover:bg-[#29bff1] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7896A0]"
       >
         <ArrowLeft aria-hidden="true" size={18} />
         Back to home
