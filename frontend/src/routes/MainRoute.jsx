@@ -42,6 +42,7 @@ const ResumeHome = lazy(() => import("@/pages/resume/ResumeHome"));
 const Dropdown = lazy(() => import("@/pages/user/Dropdown"));
 const ReportHistory = lazy(() => import("@/pages/resume/ReportHistory"));
 const OAuthSuccess = lazy(() => import("@/pages/OAuthSuccess"));
+const NotFound = lazy(() => import("@/pages/NotFound"));
 
 const HomeSkeleton = () => (
   <div className="min-h-screen bg-[#F1F0E8] font-sans text-slate-900 antialiased">
@@ -197,6 +198,15 @@ const MainRoute = () => {
             }
           />
         </Route>
+
+        <Route
+          path="*"
+          element={
+            <Suspense fallback={<GenericPageLoader />}>
+              <NotFound />
+            </Suspense>
+          }
+        />
       </Routes>
     </div>
   );
