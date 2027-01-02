@@ -108,9 +108,48 @@ async function passwordResetTokenSet(userId) {
   return resetToken;
 }
 
+const ROTATE_SCRIPT = `
+local raw = redis.call("GET", KEYS[1])
+if not raw then return "MISSING" end
+
+local data = cjson.decode(raw)
+local oldHash, newHash, now = ARGV[1], ARGV[2], tonumber(ARGV[3])
+
+if data.token == oldHash then
+  data.previousToken = oldHash
+  data.previousTokenExpiresAt = now + 60000
+  data.token = newHash
+  data.ip = ARGV[4]
+  data.userAgent = ARGV[5]
+  data.createdAt = now
+  redis.call("SET", KEYS[1], cjson.encode(data), "EX", 604800)
+  return "ROTATED"
+end
+
+if data.previousToken == oldHash and now < data.previousTokenExpiresAt then
+  return "GRACE"
+end
+
+return "INVALID"
+`;
+
+async function rotateRefreshToken(userId, sessionId, oldToken, newToken, req) {
+  return redisClient.eval(
+    ROTATE_SCRIPT,
+    1,
+    `refreshToken:${userId}:${sessionId}`,
+    hashUtils.hashToken(oldToken),
+    hashUtils.hashToken(newToken),
+    Date.now(),
+    req.ip || "",
+    req.headers["user-agent"] || "",
+  );
+}
+
 module.exports = {
   setRefreshToken,
   verifyRefreshToken,
   deleteRefreshToken,
   passwordResetTokenSet,
+  rotateRefreshToken,
 };

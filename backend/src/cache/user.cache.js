@@ -1,4 +1,5 @@
 const {redisClient} = require("../config/redis");
+const logger = require("../config/logger");
 
 const CACHE_TTL_SECONDS = 60 * 10; // 10 minutes
 // Bump this when the cached payload shape changes.
@@ -20,7 +21,7 @@ const setUserCache = async (userId, userData) => {
 
     redisClient.set(userKey(userId), serializedData, "EX", CACHE_TTL_SECONDS);
   } catch (err) {
-    console.error("Error setting user cache:", err);
+    logger.error("Error setting user cache:", err);
     return false;
   }
 };
@@ -34,7 +35,7 @@ const getUserCache = async (userId) => {
     const { data, corrupted } = parseUserCache(cachedData);
 
     if (corrupted) {
-      console.warn(
+      logger.warn(
         `[UserCache] Corrupted cache for userId=${userId}, deleting...`,
       );
       await redisClient.del(userKey(userId));
@@ -42,7 +43,7 @@ const getUserCache = async (userId) => {
     }
     return data;
   } catch (err) {
-    console.error(`[UserCache] get failed for userId=${userId}:`, err);
+    logger.error(`[UserCache] get failed for userId=${userId}:`, err);
     return null;
   }
 };
@@ -52,7 +53,7 @@ const deleteUsersCache = async (userIds = []) => {
     const keys = userIds.map(userKey);
     await redisClient.del(keys);
   } catch (err) {
-    console.error("Batch delete failed:", err);
+    logger.error("Batch delete failed:", err);
   }
 };
 
@@ -60,7 +61,7 @@ const getUserCacheTTL = async (userId) => {
   try {
     return await redisClient.ttl(userKey(userId));
   } catch (err) {
-    console.error("Error getting user cache TTL:", err);
+    logger.error("Error getting user cache TTL:", err);
     return null;
   }
 };
@@ -72,7 +73,7 @@ const refreshUserCacheTTL = async (userId) => {
     // expire returns 1 if the timeout was set, 0 if the key does not exist
     return result === 1;
   } catch (err) {
-    console.error(`[UserCache] expire failed for userId=${userId}:`, err);
+    logger.error(`[UserCache] expire failed for userId=${userId}:`, err);
     return false;
   }
 };
