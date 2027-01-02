@@ -7,7 +7,7 @@ const pinecone = new Pinecone({
 
 const index = pinecone.index("jarvisync");
 
-logger.info("Pinecone connected ✅");
+logger.info("Pinecone client initialized✅");
 
 async function createVector({ userId, chatId, messageId, vectors, metadata }) {
   const record = {

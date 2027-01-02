@@ -101,7 +101,7 @@ emailWorker.on("failed", (job, err) => {
 });
  
 emailWorker.on("ready", () => {
-  logger.info("Email worker is ready");
+  logger.info("Email worker is ready✅");
 });
 
 module.exports = emailWorker;

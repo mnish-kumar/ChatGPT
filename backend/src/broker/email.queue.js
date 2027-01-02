@@ -25,7 +25,7 @@ emailQueue.on("waiting", (jobId) => {
 });
 
 emailQueue.waitUntilReady().then(() => {
-  logger.info("BullMQ Email Queue ready");
+  logger.info("BullMQ Email Queue ready✅");
 });
 
 module.exports = { emailQueue, QUEUE_NAME };
