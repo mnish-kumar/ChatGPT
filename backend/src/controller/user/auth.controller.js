@@ -12,6 +12,7 @@ const generateUsername = require("../../utils/helpers/generateUsername");
 const logger = require("../../config/logger");
 const formateUserData = require("../../utils/helpers/formatUser");
 const configRateLimiter = require("../../config/rateLimiter.config");
+const crypto = require("crypto");
 
 /**
  * @route POST api/v1/auth/register
@@ -198,7 +199,8 @@ async function loginController(req, res) {
 
     return res.status(200).json({
       success: true,
-      message: "If the credentials are valid, a verification code has been sent. Please check your email.",
+      message:
+        "If the credentials are valid, a verification code has been sent. Please check your email.",
       twoFactorRequired: false,
       requiresVerification: true,
     });
@@ -269,6 +271,9 @@ async function verifyLoginOtpController(req, res) {
       });
     }
 
+    // Reset login attempts after successful OTP verification
+    await configRateLimiter.resetLoginAttempts(email);
+
     // OTP is valid, proceed to generate tokens
     const accessToken = jwt.sign(
       {
@@ -312,7 +317,8 @@ async function verifyLoginOtpController(req, res) {
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
-    const ip = (req.headers["x-forwarded-for"] || "").toString().split(",")[0].trim() ||
+    const ip =
+      (req.headers["x-forwarded-for"] || "").toString().split(",")[0].trim() ||
       req.socket.remoteAddress ||
       "Unknown";
     const userAgent = req.headers["user-agent"] || "Unknown";
@@ -342,6 +348,13 @@ async function verifyLoginOtpController(req, res) {
     });
   }
 }
+
+/**
+ * @route POST api/v1/auth/resend-login-otp
+ * @desc Resend the OTP sent to user's email during login
+ * @access Public
+ */
+async function resendLoginOtpController(req, res) {}
 
 /***
  * @route POST api/auth/logout
@@ -422,17 +435,25 @@ async function updateUsernameController(req, res) {
   }
 
   if (RESERVED.includes(username)) {
-    return res.status(400).json({ success: false, message: "This username is not allowed" });
+    return res
+      .status(400)
+      .json({ success: false, message: "This username is not allowed" });
   }
 
   try {
     const user = await userModel.findById(userId);
     if (!user) {
-      return res.status(404).json({ success: false, message: "User not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "User not found" });
     }
 
     if (user.username === username) {
-      return res.json({ success: true, message: "Username already set", user: formatUser(user) });
+      return res.json({
+        success: true,
+        message: "Username already set",
+        user: formatUser(user),
+      });
     }
 
     if (user.usernameChangedAt) {
@@ -460,9 +481,13 @@ async function updateUsernameController(req, res) {
   } catch (err) {
     logger.error("updateUsernameController error:", err);
     if (err.code === 11000) {
-      return res.status(409).json({ success: false, message: "Username already taken" });
+      return res
+        .status(409)
+        .json({ success: false, message: "Username already taken" });
     }
-    return res.status(500).json({ success: false, message: "Internal server error" });
+    return res
+      .status(500)
+      .json({ success: false, message: "Internal server error" });
   }
 }
 
@@ -474,12 +499,25 @@ async function updateUsernameController(req, res) {
 async function checkUsernameAvailabilityController(req, res) {
   const username = (req.query.username || "").trim().toLowerCase();
 
-  if (!USERNAME_REGEX.test(username) || username.startsWith(".") || username.endsWith(".") || username.includes("..")) {
-    return res.json({ success: true, available: false, message: "Invalid username format" });
+  if (
+    !USERNAME_REGEX.test(username) ||
+    username.startsWith(".") ||
+    username.endsWith(".") ||
+    username.includes("..")
+  ) {
+    return res.json({
+      success: true,
+      available: false,
+      message: "Invalid username format",
+    });
   }
 
   if (RESERVED.includes(username)) {
-    return res.json({ success: true, available: false, message: "This username is not allowed" });
+    return res.json({
+      success: true,
+      available: false,
+      message: "This username is not allowed",
+    });
   }
 
   try {
@@ -495,7 +533,13 @@ async function checkUsernameAvailabilityController(req, res) {
     });
   } catch (err) {
     logger.error("checkUsernameAvailabilityController error:", err);
-    return res.status(500).json({ success: false, available: false, message: "Internal server error" });
+    return res
+      .status(500)
+      .json({
+        success: false,
+        available: false,
+        message: "Internal server error",
+      });
   }
 }
 
@@ -594,50 +638,44 @@ async function refreshTokenController(req, res) {
     });
   };
 
-  // If no cookies, user is not authenticated - this is normal on app startup
-  if (!refreshToken) return sendLoggedOut();
+  // No cookies means the user is not logged in (normal on app startup)
+  if (!refreshToken || !sessionId) return sendLoggedOut();
 
   try {
-    // Identify the user from the refresh token itself.
-    const { id: userId } = jwt.verify(
+    const { id: userId, role } = jwt.verify(
       refreshToken,
       process.env.JWT_REFRESH_SECRET,
     );
-    const decoded = await authRedisService.verifyRefreshToken(
-      refreshToken,
-      userId,
-      sessionId,
-    );
 
-    if (!decoded) {
-      return sendLoggedOut();
-    }
-
-    const user = await userModel.findById(decoded.id).select("name email role");
-
+    const user = await userModel.findById(userId).select("name email role");
     if (!user) return sendLoggedOut();
 
-    const payload = { id: decoded.id, role: decoded.role };
+    const payload = { id: userId, role };
 
     const newAccessToken = jwt.sign(payload, process.env.JWT_SECRET, {
       expiresIn: "15m",
     });
     const newRefreshToken = jwt.sign(payload, process.env.JWT_REFRESH_SECRET, {
       expiresIn: "7d",
+      jwtid: crypto.randomUUID(),
     });
 
-    // Reuse the same sessionId so the frontend cookie remains consistent.
-    await authRedisService.setRefreshToken(
-      decoded.id,
+    const result = await authRedisService.rotateRefreshToken(
+      userId,
+      sessionId,
+      refreshToken,
       newRefreshToken,
       req,
-      sessionId,
     );
 
-    const options = { ...cookieOptions, maxAge: 7 * 24 * 60 * 60 * 1000 };
+    if (result === "MISSING" || result === "INVALID") return sendLoggedOut();
 
-    res.cookie("refreshToken", newRefreshToken, options);
-    res.cookie("sessionId", sessionId, options);
+    // On GRACE, cookies stay unchanged
+    if (result === "ROTATED") {
+      const options = { ...cookieOptions, maxAge: 7 * 24 * 60 * 60 * 1000 };
+      res.cookie("refreshToken", newRefreshToken, options);
+      res.cookie("sessionId", sessionId, options);
+    }
 
     return res.status(200).json({
       success: true,
@@ -646,18 +684,9 @@ async function refreshTokenController(req, res) {
       data: { user },
     });
   } catch (error) {
-    const sessionErrors = [
-      "Invalid refresh payload",
-      "user mismatch",
-      "not found in redis",
-      "does not match stored value",
-    ];
-
-    const invalidSession =
-      ["TokenExpiredError", "JsonWebTokenError"].includes(error.name) ||
-      sessionErrors.some((msg) => error.message.includes(msg));
-
-    if (invalidSession) return sendLoggedOut();
+    if (["TokenExpiredError", "JsonWebTokenError"].includes(error.name)) {
+      return sendLoggedOut();
+    }
 
     console.error("Refresh token error:", error.message);
     return res
@@ -665,7 +694,6 @@ async function refreshTokenController(req, res) {
       .json({ success: false, message: "Something went wrong" });
   }
 }
-
 /**
  * @route GET api/auth/verify-email/:token
  * @desc Verify user's email using the token sent in verification email
@@ -928,5 +956,5 @@ module.exports = {
   googleAuthController,
   updateUsernameController,
   checkUsernameAvailabilityController,
-  verifyLoginOtpController
+  verifyLoginOtpController,
 };
