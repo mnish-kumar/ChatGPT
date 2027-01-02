@@ -13,10 +13,9 @@ import ChatWindow from "./ChatWindow";
 
 export default function ChatPage() {
   const dispatch = useDispatch();
+
   const { accessToken } = useSelector((s) => s.user);
-
   const [sidebarOpen, setSidebarOpen] = useState(true);
-
   const { isLoading } = useSelector((state) => state.user);
 
   useEffect(() => {

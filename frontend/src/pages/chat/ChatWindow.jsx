@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Menu, MenuIcon, Bot, Share2, SlidersHorizontal } from "lucide-react";
+import toast from "react-hot-toast";
 
 import { clearError } from "../../store/reducers/chatSlice";
 import { getChatMessagesAction } from "@/store/chatAction";
@@ -117,6 +118,12 @@ export default function ChatWindow({ sidebarOpen = true, onOpenSidebar }) {
     dispatch(getChatMessagesAction({ chatId: activeChatId }));
     shouldAutoScrollRef.current = true;
   }, [activeChatId, dispatch]);
+
+  useEffect(() => {
+    if (!error) return;
+    toast.error(error, { duration: 3000 });
+    dispatch(clearError());
+  }, [dispatch, error]);
 
   const updateAutoScrollFlag = () => {
     const el = scrollRef.current;
@@ -246,23 +253,6 @@ export default function ChatWindow({ sidebarOpen = true, onOpenSidebar }) {
           </div>
         )}
       </div>
-
-      {/* Error */}
-      {error && (
-        <div className="shrink-0 max-w-md mx-auto mb-2 px-4 py-2.5 rounded-xl bg-red-500/15 border border-red-500/30 text-red-300 text-[13px] flex items-center gap-2 shadow-lg shadow-red-500/10">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z" />
-          </svg>
-          {error}
-          <button
-            type="button"
-            onClick={() => dispatch(clearError())}
-            className="ml-auto text-red-300/60 hover:text-red-300 transition"
-          >
-            ✕
-          </button>
-        </div>
-      )}
 
       {/* Input */}
       <div className="shrink-0 border-t border-[#89A8B2]/15 bg-[#0f1219]/35 backdrop-blur">

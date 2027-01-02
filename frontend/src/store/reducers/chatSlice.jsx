@@ -130,6 +130,8 @@ const chatSlice = createSlice({
         state.activeChatId = state.chats[0]?._id || null;
       }
       delete state.messages[action.payload];
+    }).addCase(deleteChatAction.rejected, (state, action) => {
+      state.error = action.payload;
     });
   },
 });
