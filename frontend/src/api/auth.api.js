@@ -1,6 +1,6 @@
 import api from "../api/axios";
 
-// Register
+//1. Register
 export async function register({ fullname, username, email, password }) {
   try {
     const response = await api.post("/api/auth/register", {
@@ -19,10 +19,10 @@ export async function register({ fullname, username, email, password }) {
   }
 }
 
-// Login
+//2. Login
 export async function login({ username, email, password }) {
   try {
-    const response = await api.post("/api/auth/login", {
+    const response = await api.post("/api/v1/auth/login", {
       username,
       email,
       password,
@@ -33,46 +33,69 @@ export async function login({ username, email, password }) {
   }
 }
 
-// Logout
+//3. Verify email OTP during login
+export async function verifyLoginOtp({ email, otp }) {
+  try {
+    const response = await api.post("/api/v1/auth/verify-login-otp", {
+      email,
+      otp,
+    });
+    return response.data;
+  } catch (error) {
+    throw error.response?.data || { message: "OTP verification failed" };
+  }
+}
+
+//4. Get the username from the DB
+export async function getUsernameFromDB({ email }) {
+  try {
+    const response = await api.post("/api/v1/auth/check-username/", { email });
+    return response.data;
+  } catch (error) {
+    throw error.response?.data || { message: "Failed to retrieve username" };
+  }
+}
+
+//5. Logout
 export async function logout() {
   try {
-    await api.post("/api/auth/logout");
+    await api.post("/api/v1/auth/logout");
   } catch (error) {
     throw error.response?.data || { message: "Logout failed" };
   }
 }
 
-// Check Authentication
+//6. Check Authentication
 export async function getMe() {
   try {
-    const response = await api.get("/api/auth/get-me");
+    const response = await api.get("/api/v1/auth/get-me");
     return response.data.data;
   } catch (error) {
     throw error.response?.data || { message: "Failed to fetch user data" };
   }
 }
 
-// Request Password Reset
+//7. Request Password Reset
 export async function requestPasswordReset({ email }) {
   try {
-    const response = await api.post("/api/auth/request-password-reset", { email });
+    const response = await api.post("/api/v1/auth/request-password-reset", { email });
     return response.data;
   } catch (error) {
     throw error.response?.data || { message: "Failed to send reset email" };
   }
 }
 
-// Verify Reset Token
+//8. Verify Reset Token
 export async function verifyResetToken({ token, id }) {
   try {
-    const response = await api.post("/api/auth/verify-reset-token", { token, id });
+    const response = await api.post("/api/v1/auth/verify-reset-token", { token, id });
     return response.data;
   } catch (error) {
     throw error.response?.data || { message: "Invalid or expired token" };
   }
 }
 
-// Reset Password 
+//9. Reset Password 
 export async function resetPassword({
   token,
   id,
@@ -80,7 +103,7 @@ export async function resetPassword({
   confirmPassword,
 }) {
   try {
-    const response = await api.post("/api/auth/reset-password", {
+    const response = await api.post("/api/v1/auth/reset-password", {
       token,
       id,
       newPassword,
@@ -92,10 +115,10 @@ export async function resetPassword({
   }
 }
 
-// Send Verification Email 
+//10. Send Verification Email 
 export async function sendVerificationEmail({ email }) {
   try {
-    const response = await api.post("/api/auth/send-verification-email", { email });
+    const response = await api.post("/api/v1/auth/send-verification-email", { email });
     return response.data;
   } catch (error) {
     throw (
@@ -104,10 +127,10 @@ export async function sendVerificationEmail({ email }) {
   }
 }
 
-// Resend Verification Email
+//11. Resend Verification Email
 export async function resendVerificationEmail({ email }) {
   try {
-    const response = await api.post("/api/auth/resend-verification-email", {
+    const response = await api.post("/api/v1/auth/resend-verification-email", {
       email,
     });
     return response.data;
@@ -118,45 +141,45 @@ export async function resendVerificationEmail({ email }) {
   }
 }
 
-// Google Login
+//12. Google Login
 export function googleLogin() {
-  window.location.href = `${import.meta.env.VITE_BASE_URL}/api/auth/google`;
+  window.location.href = `${import.meta.env.VITE_BASE_URL}/api/v1/auth/google`;
 }
 
-// 2FA Setup
+//13. 2FA Setup
 export async function setup2FA() {
   try {
-    const response = await api.post("/api/auth/2fa/setup");
+    const response = await api.post("/api/v1/auth/2fa/setup");
     return response.data;
   } catch (error) {
     throw error.response?.data || { message: "Failed to setup 2FA" };
   }
 }
 
-// 2FA Enable
+//14. 2FA Enable
 export async function enable2FA({ otp }) {
   try {
-    const response = await api.post("/api/auth/2fa/enable", { otp });
+    const response = await api.post("/api/v1/auth/2fa/enable", { otp });
     return response.data;
   } catch (error) {
     throw error.response?.data || { message: "Failed to enable 2FA" };
   }
 }
 
-// 2FA Verify
+//15. 2FA Verify
 export async function verify2FA({ otp, tempToken }) {
   try {
-    const response = await api.post("/api/auth/2fa/verify", { otp, tempToken });
+    const response = await api.post("/api/v1/auth/2fa/verify", { otp, tempToken });
     return response.data;
   } catch (error) {
     throw error.response?.data || { message: "Invalid OTP" };
   }
 }
 
-// 2FA Disable
+//16. 2FA Disable
 export async function disable2FA({ otp }) {
   try {
-    const response = await api.post("/api/auth/2fa/disable", { otp });
+    const response = await api.post("/api/v1/auth/2fa/disable", { otp });
     return response.data;
   } catch (error) {
     throw error.response?.data || { message: "Failed to disable 2FA" };

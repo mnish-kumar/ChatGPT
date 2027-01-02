@@ -5,6 +5,7 @@ import {
   logoutUser,
   checkAuth,
   verify2FALogin,
+  verifyLoginEmailOtp,
 } from "../userAction";
 
 const initialState = {
@@ -27,7 +28,7 @@ const userSlice = createSlice({
       state.isLoading = false;
     },
 
-    // Access token set karo (refresh ke baad)
+    // Set accessToken after refresh token or login
     setAccessToken: (state, action) => {
       state.accessToken = action.payload;
       state.isAuthenticated = !!action.payload;
@@ -36,7 +37,7 @@ const userSlice = createSlice({
     clearError: (state) => {
       state.error = null;
     },
-    // Manual logout (token expire pe)
+    // Manual logout (token expire)
     resetAuth: (state) => {
       state.user = null;
       state.accessToken = null;
@@ -60,6 +61,7 @@ const userSlice = createSlice({
       }
     },
   },
+  
   extraReducers: (builder) => {
     // Register
     builder
@@ -90,6 +92,13 @@ const userSlice = createSlice({
         if (action.payload?.twoFactorRequired) {
           state.twoFactorRequired = true;
           state.tempToken = action.payload.tempToken;
+          state.user = null;
+          state.accessToken = null;
+          state.isAuthenticated = false;
+          return;
+        }
+
+        if (action.payload?.requiresVerification) {
           state.user = null;
           state.accessToken = null;
           state.isAuthenticated = false;
@@ -161,6 +170,22 @@ const userSlice = createSlice({
         state.tempToken = null;
       })
       .addCase(verify2FALogin.rejected, (state, action) => {
+        state.isLoading = false;
+        state.error = action.payload;
+      });
+
+    builder
+      .addCase(verifyLoginEmailOtp.pending, (state) => {
+        state.isLoading = true;
+        state.error = null;
+      })
+      .addCase(verifyLoginEmailOtp.fulfilled, (state, action) => {
+        state.isLoading = false;
+        state.user = action.payload.user;
+        state.accessToken = action.payload.accessToken;
+        state.isAuthenticated = true;
+      })
+      .addCase(verifyLoginEmailOtp.rejected, (state, action) => {
         state.isLoading = false;
         state.error = action.payload;
       });

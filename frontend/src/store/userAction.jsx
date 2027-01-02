@@ -1,5 +1,11 @@
 import { createAsyncThunk } from "@reduxjs/toolkit";
-import { login, register, logout, verify2FA } from "../api/auth.api";
+import {
+  login,
+  register,
+  logout,
+  verify2FA,
+  verifyLoginOtp,
+} from "../api/auth.api";
 import api from "../api/axios";
 
 // Register
@@ -31,10 +37,9 @@ export const loginUser = createAsyncThunk(
         return data;
       }
 
-      // Ensure we hydrate the latest user snapshot (includes `plan`, etc.)
       const accessToken = data?.accessToken;
       if (accessToken) {
-        const meRes = await api.get("/api/auth/get-me", {
+        const meRes = await api.get("/api/v1/auth/get-me", {
           headers: {
             Authorization: `Bearer ${accessToken}`,
           },
@@ -48,6 +53,23 @@ export const loginUser = createAsyncThunk(
       return data;
     } catch (error) {
       return rejectWithValue(error.message || "Login failed");
+    }
+  },
+);
+
+// Verify Login OTP
+export const verifyLoginEmailOtp = createAsyncThunk(
+  "user/verifyLoginEmailOtp",
+  async ({ email, otp }, { rejectWithValue }) => {
+    try {
+      const data = await verifyLoginOtp({ email, otp });
+      if (!data?.accessToken || !data?.user) {
+        return rejectWithValue("OTP verification failed");
+      }
+
+      return data;
+    } catch (error) {
+      return rejectWithValue(error.message || "OTP verification failed");
     }
   },
 );
@@ -70,7 +92,7 @@ export const checkAuth = createAsyncThunk(
   "user/checkAuth",
   async (_, { rejectWithValue }) => {
     try {
-      const res = await api.post("/api/auth/refresh-token");
+      const res = await api.post("/api/v1/auth/refresh-token");
       const accessToken = res.data?.accessToken;
       const user = res.data?.data?.user;
 
@@ -95,7 +117,7 @@ export const verify2FALogin = createAsyncThunk(
       // Backend verify2FA response may not include `plan`. Hydrate full user.
       const accessToken = data?.accessToken;
       if (accessToken) {
-        const meRes = await api.get("/api/auth/get-me", {
+        const meRes = await api.get("/api/v1/auth/get-me", {
           headers: {
             Authorization: `Bearer ${accessToken}`,
           },

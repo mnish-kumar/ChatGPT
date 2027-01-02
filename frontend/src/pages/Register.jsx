@@ -103,15 +103,7 @@ const Register = () => {
               required
             />
           </div>
-
-          <input
-            id="username"
-            className="w-full border my-2 border-gray-500 placeholder:text-muted-foreground outline-none rounded-full py-2.5 px-4 focus:border-ring focus:ring-0 focus:outline-none"
-            type="text"
-            placeholder="Enter your username"
-            {...register("username", { required: true })}
-            required
-          />
+          
           <input
             id="email"
             className="w-full border my-2 border-gray-500 placeholder:text-muted-foreground outline-none rounded-full py-2.5 px-4 focus:border-ring focus:ring-0 focus:outline-none"
@@ -169,7 +161,6 @@ const Register = () => {
                 {errors.password.message}
               </p>
             )}
-          
 
           <button
             type="submit"

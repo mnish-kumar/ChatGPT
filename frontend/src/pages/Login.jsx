@@ -1,4 +1,4 @@
-import { loginUser } from "@/store/userAction";
+import { loginUser, verifyLoginEmailOtp } from "@/store/userAction";
 import { useForm } from "react-hook-form";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
@@ -7,6 +7,7 @@ import { googleLogin } from "../api/auth.api";
 import { useEffect, useState } from "react";
 import { LoginSkeleton } from "@/components/skeletons";
 import Verify2FA from "@/pages/user/2FA/Verify2FA";
+import { clearError } from "@/store/reducers/userSlice";
 
 const Login = () => {
   const {
@@ -15,6 +16,7 @@ const Login = () => {
     reset,
     formState: { errors },
   } = useForm();
+  const emailOtpForm = useForm();
 
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -23,6 +25,8 @@ const Login = () => {
   );
 
   const [showPassword, setShowPassword] = useState(false);
+  const [emailOtpRequired, setEmailOtpRequired] = useState(false);
+  const [loginEmail, setLoginEmail] = useState("");
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -33,23 +37,49 @@ const Login = () => {
   const onSubmit = async (data) => {
     const resultAction = await dispatch(
       loginUser({
-        username: data.username,
         email: data.email,
         password: data.password,
       }),
     );
 
-    if (
-      loginUser.fulfilled.match(resultAction) &&
-      !resultAction.payload?.twoFactorRequired
-    ) {
-      reset();
+    if (loginUser.fulfilled.match(resultAction)) {
+      if (resultAction.payload?.requiresVerification) {
+        setLoginEmail(data.email.trim().toLowerCase());
+        setEmailOtpRequired(true);
+        emailOtpForm.reset();
+        reset();
+      } else if (!resultAction.payload?.twoFactorRequired) {
+        reset();
+      }
     }
   };
 
-  if (isLoading) {
+  const onEmailOtpSubmit = async ({ otp }) => {
+    const resultAction = await dispatch(
+      verifyLoginEmailOtp({ email: loginEmail, otp }),
+    );
+    if (verifyLoginEmailOtp.fulfilled.match(resultAction)) {
+      setEmailOtpRequired(false);
+      emailOtpForm.reset();
+    }
+  };
+
+  const cancelEmailOtp = () => {
+    setEmailOtpRequired(false);
+    emailOtpForm.reset();
+    dispatch(clearError());
+  };
+
+  if (isLoading && !twoFactorRequired && !emailOtpRequired) {
     return <LoginSkeleton />;
   }
+
+  const showLoginError = error && !twoFactorRequired && !emailOtpRequired;
+  const loginErrorPlaceholder = showLoginError ? (
+    <div className="mb-4 rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+      {error}
+    </div>
+  ) : null;
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-chart-1 px-4 text-foreground">
@@ -83,28 +113,7 @@ const Login = () => {
           </h2>
 
           {/* Server error */}
-          {error && !twoFactorRequired && (
-            <div className="mb-4 rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-              {error}
-            </div>
-          )}
-
-          {/* Username */}
-          <div className="mb-3">
-            <input
-              id="username"
-              className="w-full rounded-full border border-gray-500 bg-background px-4 py-2.5 text-foreground outline-none placeholder:text-muted-foreground focus:border-ring focus:ring-0 focus:outline-none"
-              style={{ boxShadow: "none" }}
-              type="text"
-              placeholder="Enter your username"
-              {...register("username", { required: "Username is required" })}
-            />
-            {errors.username && (
-              <p className="mt-1.5 ml-2 text-xs text-destructive">
-                {errors.username.message}
-              </p>
-            )}
-          </div>
+          {loginErrorPlaceholder}
 
           {/* Email */}
           <div className="mb-3">
@@ -231,6 +240,62 @@ const Login = () => {
       {twoFactorRequired && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm">
           <Verify2FA />
+        </div>
+      )}
+
+      {emailOtpRequired && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 text-left text-sm text-muted-foreground shadow-sm">
+            <h2 className="text-lg font-semibold text-foreground">
+              Verify your email
+            </h2>
+            <p className="mt-2">
+              Enter the 6-digit code sent to {loginEmail}.
+            </p>
+            {error && (
+              <div className="mt-4 rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                {error}
+              </div>
+            )}
+            <form
+              onSubmit={emailOtpForm.handleSubmit(onEmailOtpSubmit)}
+              className="mt-5 space-y-4"
+            >
+              <input
+                type="text"
+                maxLength={6}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                placeholder="000000"
+                {...emailOtpForm.register("otp", {
+                  required: "OTP is required",
+                  minLength: { value: 6, message: "OTP must be 6 digits" },
+                  maxLength: { value: 6, message: "OTP must be 6 digits" },
+                  pattern: { value: /^\d{6}$/, message: "OTP must be 6 digits" },
+                })}
+                className="w-full rounded-full border border-input bg-background px-4 py-2.5 text-center text-lg tracking-widest text-foreground outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/500"
+              />
+              {emailOtpForm.formState.errors.otp && (
+                <p className="text-xs text-destructive">
+                  {emailOtpForm.formState.errors.otp.message}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="w-full cursor-pointer rounded-lg bg-primary py-2 font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isLoading ? "Verifying..." : "Verify OTP"}
+              </button>
+              <button
+                type="button"
+                onClick={cancelEmailOtp}
+                className="w-full rounded-lg border border-border py-2 text-foreground hover:bg-muted"
+              >
+                Cancel
+              </button>
+            </form>
+          </div>
         </div>
       )}
     </div>

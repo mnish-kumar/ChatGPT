@@ -7,6 +7,7 @@ import BorderGlow from "@/components/BorderGlow";
 import { MenuIcon } from "lucide-react";
 import Dropdown from "./Dropdown";
 import UserProfileSkeleton from "@/components/skeletons/UserProfileSkeleton";
+import { setUser } from "@/store/reducers/userSlice";
 
 const UserProfile = () => {
   const dispatch = useDispatch();
@@ -22,6 +23,7 @@ const UserProfile = () => {
     try {
       setLoading(true);
       const data = await getMe();
+      dispatch(setUser(data));
       setProfileData(data);
     } catch (err) {
       setError(err.message || "Failed to load profile");
@@ -53,13 +55,11 @@ const UserProfile = () => {
   }, []);
 
   // Loading
-  if (loading) {
-    return (
-      <UserProfileSkeleton />
-    );
+  if (loading && !user) {
+    return <UserProfileSkeleton />
   }
 
-  if (error) {
+  if (error && !user) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-chart-1 font-sans text-foreground">
         <div className="text-center">
