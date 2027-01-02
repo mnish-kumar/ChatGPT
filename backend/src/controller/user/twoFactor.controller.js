@@ -17,6 +17,12 @@ async function setup2FAController(req, res) {
     const userId = req.user.id;
 
     const user = await userModel.findById(userId);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
 
     if (user.twoFactorAuth.enabled) {
       return res.status(400).json({
@@ -68,6 +74,13 @@ async function enable2FAController(req, res) {
 
     // Get user with 2FA secret
     const user = await userModel.findById(userId);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
     if (!user.twoFactorAuth?.secret) {
       return res.status(400).json({
         success: false,
@@ -266,6 +279,13 @@ async function disable2FAController(req, res) {
 
     // Step 1: Get user
     const user = await userModel.findById(userId);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
     if (!user.twoFactorAuth?.enabled) {
       return res.status(400).json({
         success: false,

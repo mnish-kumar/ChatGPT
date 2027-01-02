@@ -54,6 +54,17 @@ async function getChatMessages(req, res) {
     });
   }
 
+  const chat = await chatModel.findOne({
+    _id: chatId,
+    user: req.user._id,
+  });
+
+  if (!chat) {
+    return res.status(404).json({
+      message: "Chat not found.",
+    });
+  }
+
   const messages = await messageModel
     .find({ chat: chatId })
     .sort({ createdAt: 1 })

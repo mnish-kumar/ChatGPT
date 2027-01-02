@@ -30,12 +30,6 @@ async function analyzeResume(req, res) {
       return res.status(400).json({ error: "Job description are required." });
     }
 
-    if (!selfDescription) {
-      return res.status(400).json({
-        error: "Either self description is required.",
-      });
-    }
-
     // Step A: Extract structured data from resume and job description
     const extractedData = await aiService.extractResumeData({
       selfDescription,
@@ -46,7 +40,7 @@ async function analyzeResume(req, res) {
     // Step B: Rule-based formatting check
     const formattingResult = checkFormatting(resumeContent);
 
-    // Step C: Backend formula se score
+    // Step C: Backend formula to get score
     const atsScore = calculateAtsScore(extractedData, formattingResult);
 
     // Step D: If is tier "Poor" then tech/behavioral questions not generate
@@ -63,6 +57,8 @@ async function analyzeResume(req, res) {
         jobDescription,
         resume: resumeContent.text,
       });
+    } else {
+      logger.info("Interview report generation skipped because ATS tier is Poor");
     }
 
     const interviewReport = await interviewReportModel.create({

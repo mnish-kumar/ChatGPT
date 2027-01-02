@@ -82,11 +82,18 @@ app.get("/health", (req, res) => {
 
 /* Routes */
 app.use('/api/v1/auth', authRouter);
-app.use('/api/chat', compression(), chatRoute);
-app.use('/api/orders', orderRoute);
-app.use('/api/payment', paymentRoute);
-app.use('/api/auth/2fa', twoFA_Route);
-app.use('/api/auth', resetPasswordRoute);
-app.use('/api/resume', resumeRoute);
+app.use('/api/v1/chat', compression(), chatRoute);
+app.use('/api/v1/orders', orderRoute);
+app.use('/api/v1/payment', paymentRoute);
+app.use('/api/v1/auth/2fa', twoFA_Route);
+app.use('/api/v1/auth', resetPasswordRoute);
+app.use('/api/v1/resume', resumeRoute);
+
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: "API endpoint not found",
+  });
+});
 
 module.exports = app;
